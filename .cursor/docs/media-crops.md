@@ -566,8 +566,9 @@ node tests/media-crop-editor.mjs        Bedienlogik des Editors ohne Browser
   `--import-settings` nimmt sie seit 2026-11-20 mit (als reine Literale;
   Gruppen → `packages.cms.media.groups` mit label/file_extension/templates,
   Formate → `packages.system.media.aliases` ohne die Namen des Systems).
-  systopic.net ist umgezogen (2026-11-20, settings.php gelöscht); offen sind
-  beautiful-technology.de, expo, smp, galerie …
+  systopic.net ist umgezogen (2026-11-20, settings.php gelöscht), galerie
+  (2026-11-23, von Hand: `16 / 9` ist kein Literal); offen sind
+  beautiful-technology.de, expo, smp …
 - **Templates** von `setFormat()` auf `getCrop()` umstellen.
 - **Zuschneiden direkt in der Seite** (`runImageEditor`, inline): erkennt die
   neuen Adressen nicht und tut nichts.

@@ -90,7 +90,12 @@ Sicherung in `var/config-backup/`). **`systopic.net`** am 2026-11-20 (Entscheidu
 Users: vor RC/LIVE kommt ohnehin eine neue Version auf Packagist, bis dahin läuft alles per
 Git/Sync): Defines, `$media_groups` und `mediaFormats::add()` nach config.json, der Rest
 der settings.php (`JPEG_QUALITY`, `SMARTPHONEBREAKPOINT` … - von nichts gelesen)
-entfallen, **settings.php gelöscht**.
+entfallen, **settings.php gelöscht**. **`galerie-lattemann.de`** am 2026-11-23, ebenso: es
+hatte noch gar kein `config/`, den Switch in `public/index.php` und kein `cms`/`db` in der
+composer.json. Jetzt Scaffold, config.json + config.local.json (DEV.ojoffice), alte
+Instanz-Dateien nur für `--adopt` (STAGING mit Zugang, DEV.office, DEV.ojhome,
+DEV.lsmacbook). `mediaFormats::add()` von Hand (`16 / 9` ist kein Literal), `portrait` des
+Projekts entfallen (Name des Systems, von keinem Template benutzt).
 
 **Reihenfolge auf Servern:** erst den neuen System-Code, dann Projektdateien, die schon
 umgestellt sind (gekürzte settings.php, config.json mit `packages.*`). Alter Code fände
@@ -124,7 +129,7 @@ alle Repos pullen ([git.md](git.md)).
 | Schritt 1 | fertig: `Config\Layout`, `Config\Schema`, `Config::package()`, `Config::connection()`. Alle Lesestellen laufen über den Baum, `tests/config-tree.php` vergleicht jede Instanz mit den alten Werten |
 | Sync | Build mit `composer` und `openSetup`. `composer update` lief am 2026-11-06 auf RC |
 | Setup über Sync | fertig bis auf das Projekt-Tool, `tests/setup-maintenance.php` spielt jeden Zustand durch |
-| Scaffold | `systopic.net` mit seinen vier Sites (Junctions) umgestellt. `galerie-lattemann.de` und `pwk.systopic.net` nicht, sie haben eigene Logik in `index.php` und `.htaccess` |
+| Scaffold | `systopic.net` mit seinen vier Sites (Junctions) umgestellt. `galerie-lattemann.de` seit 2026-11-23 auch. `pwk.systopic.net` nicht, es hat eigene Logik in `index.php` und `.htaccess` |
 | Schritt 3 | fertig: Formulare aus den Definitionen, alle Schreibwege schreiben die neue Form, Secrets nach local |
 | Dateien | `systopic.net`, `spaceticker.app` und `smp.de` umgestellt, auf STAGING getestet. Ausnahme siehe unten |
 | Projekt-Tool | Token entfernt, Setup und Recovery laufen über Sync |
