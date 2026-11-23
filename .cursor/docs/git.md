@@ -12,7 +12,7 @@ für jeden Arbeitsplatz, denn alle sind gleich aufgebaut (Laragon,
 | `packages/db` | öffentlich | `systopicode/db` | Tags, Packagist `systopic/db` |
 | `packages/cms` | öffentlich | `systopicode/cms` | Tags, Packagist `systopic/cms` |
 | `packages/relay` | öffentlich | `systopicode/relay` | Tags, Packagist `systopic/relay` |
-| `projects/<projekt>` | **privat** | `systopicode/<projekt>` (bisher nur `spaceticker.app`) | keine |
+| `projects/<projekt>` | **privat** | `systopicode/<projekt>` (`spaceticker.app`, `galerie-lattemann.de`) | keine |
 
 Pakete sind öffentlich, Projekte privat. Kein Repo haben `packages/tools`
 (Entwicklerwerkzeug, `sync.php` kommt per Rollout), `packages/system-legacy`
@@ -148,6 +148,15 @@ git status                        # nur Unterschiede, die wirklich da sind
 
 Fehlt die `.gitignore` (Sync-Builds vor 2026-10-16 ließen sie aus), holt
 `git checkout origin/main -- .gitignore` sie.
+
+**Auf GitHub liegt noch der Altstand** (so bei `galerie-lattemann.de` am
+2026-11-23: Lars' Legacy-Layout von 2024 mit `loader.php` und eigener
+`system/`-Kopie): Dasselbe Vorgehen, vorher die `.gitignore` aus einem
+neuen Projekt (z. B. `spaceticker.app`) kopieren. Dann `git add -A` und
+**ein** normaler Commit „Rebuild on packages/system“. Git zeigt die
+verschobenen Dateien als Umbenennungen, die alten als gelöscht, und die
+Geschichte bleibt erhalten. Kein Force-Push, keine neue Historie. Vor
+dem Commit die gestagte Liste auf Server-Configs und Sync-Dateien prüfen.
 
 ## Einstellungen je Repo
 
