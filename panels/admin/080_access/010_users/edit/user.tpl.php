@@ -34,17 +34,19 @@ $mailNote = static function (string $kind) use ($accountLabel, $logged): string 
 	}
 	return $line . '.';
 };
-$tabs = ['general' => 'General', 'roles' => 'Roles', 'access' => 'Access', 'signins' => 'Sign-ins', 'maintenance' => 'Maintenance'];
-if ($viewer && !$isScreen) $tabs = array_slice($tabs, 0, 4, true) + ['email' => 'E-Mail Log'] + array_slice($tabs, 4, null, true);
-$tab = (string) ($this->state->userTab ?? 'general');
+// The tabs are panels below the editor (panel.php), each its own address.
+$editor = $this->editor();
+$tabs = $this::TABS;
+if (!$viewer || $isScreen) unset($tabs['email']);
+$tab = $this->tab;
 if (!isset($tabs[$tab])) {
 	$tab = 'general';
 }
 $signInAll = $tab === 'signins' ? SignInLog::entries([(string) $user->name, (string) $user->email]) : [];
 $signInTotal = count($signInAll);
-$signInsAll = !empty($this->state->signInsAll);
+$signInsAll = !empty($editor->state->signInsAll);
 $signIns = $signInsAll ? $signInAll : array_slice($signInAll, 0, 3);
-$devicesAll = !empty($this->state->devicesAll);
+$devicesAll = !empty($editor->state->devicesAll);
 $devicesShown = $devicesAll ? $devices : array_slice($devices, 0, 3);
 $heading = trim((string) ($isScreen ? $user->name : $user->fullname));
 if ($heading === '') {
@@ -57,12 +59,12 @@ if ($heading === '') {
 <header>
 	<h1><?= $e($heading) ?></h1>
 	<ul class="barmenu">
-		<li><a class="ajax" href="../" aria-label="Close" data-focus-id="user-edit-close"><i class="cmsIcon cmsIcon-xmark"></i></a></li>
+		<li><a class="ajax" href="<?= $e($editor->parent->href) ?>" aria-label="Close" data-focus-id="user-edit-close"><i class="cmsIcon cmsIcon-xmark"></i></a></li>
 	</ul>
 </header>
 <nav class="dashTabs userTabs" role="tablist">
 	<?php foreach ($tabs as $key => $label) { ?>
-		<button type="button" role="tab" data-on_click="userTab" data-tab="<?= $key ?>" aria-selected="<?= $key === $tab ? 'true' : 'false' ?>"><?= $label ?></button>
+		<button type="button" role="tab" data-href="<?= $e($editor->child($key)->href . '?user_id=' . (int) $user->id) ?>" data-tab="<?= $key ?>" aria-selected="<?= $key === $tab ? 'true' : 'false' ?>"><?= $label ?></button>
 	<?php } ?>
 </nav>
 <main class="userEdit userTab-<?= $e($tab) ?>">
@@ -205,7 +207,7 @@ if ($heading === '') {
             <div class="cmsBoxBody">
             <?php $emails = \Systopic\System\Maintenance\RetainedLogs::emailsFor((string) $user->email); ?>
             <?php if ($emails === []) { ?><p class="profileEmpty">No messages logged for this email address.</p><?php } ?>
-            <?php $emailTotal = count($emails); $emailsAll = !empty($this->state->emailsAll); foreach ($emailsAll ? $emails : array_slice($emails, 0, 3) as $mailIndex => $mail) { ?>
+            <?php $emailTotal = count($emails); $emailsAll = !empty($editor->state->emailsAll); foreach ($emailsAll ? $emails : array_slice($emails, 0, 3) as $mailIndex => $mail) { ?>
                 <div class="userMailEntry">
                     <div><i class="cmsIcon cmsIcon-envelope"></i> <?= $e($mail['subject'] ?? '') ?> <small><?= $e($mail['timestamp'] ?? '') ?> · <?= $e($mail['status'] ?? '') ?></small></div>
                     <div class="userMailContent"><button type="button" class="button transparent icononly" aria-label="Preview email" data-feedback="none" data-open-box="#userMailPreview<?= (int) $user->id ?>-<?= (int) $mailIndex ?>"><i class="cmsIcon cmsIcon-eye"></i></button></div>

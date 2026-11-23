@@ -1,6 +1,8 @@
 <?php
 
 /** @var \Systopic\System\Panels\Root\Admin\User\Panel $this */
+// Also the actions of the sections (their actions.php includes this one):
+// $this is the section then. The frame is the account's view, and so is its state.
 
 use Systopic\System\Auth\Devices;
 use Systopic\System\Auth\Portrait;
@@ -17,22 +19,10 @@ if (str_starts_with((string) $this->action, 'passkey')) {
 
 switch ($this->action) {
 
-    case 'showOverview':
-        $this->updateView('main');
-        break;
-
-    case 'showSection':
-        $section = (string) \http::get('section', '');
-        if (in_array($section, ['profile', 'security', 'devices', 'pairing', 'preferences'], true)) {
-            $this->state->accountSection = $section;
-        }
-        $this->updateView('main');
-        break;
-
 	case 'logout':
 		// signed out as a taken-on user: no way back for whoever signs in next
-		$this->state->hijackerId = NULL;
-		$this->state->hijackedId = NULL;
+		$this->account()->state->hijackerId = NULL;
+		$this->account()->state->hijackedId = NULL;
 		\Systopic\System\Auth\SignInLog::write(\Systopic\System\Auth\Session::current()->name, 'signed out', \Systopic\System\Auth\SignInLog::SIGN_OUT_BUTTON);
 		\Systopic\System\Auth\Session::logout();
 		// A full document, so the sign-in page brings its own styles.
@@ -64,7 +54,7 @@ switch ($this->action) {
 		} else {
 			\message::warning(implode('<br>', $problems))->target('password');
 		}
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 
 	case 'toggleFakeRole':
@@ -91,10 +81,10 @@ switch ($this->action) {
 		// Only from the account that was taken on, and only to a superuser:
 		// the state lives in the browser's session, and somebody signing in
 		// there after a hijack must not inherit the way back.
-		$hijacker = (int) ($this->state->hijackerId ?? 0);
-		$hijacked = (int) ($this->state->hijackedId ?? 0);
-		$this->state->hijackerId = NULL;
-		$this->state->hijackedId = NULL;
+		$hijacker = (int) ($this->account()->state->hijackerId ?? 0);
+		$hijacked = (int) ($this->account()->state->hijackedId ?? 0);
+		$this->account()->state->hijackerId = NULL;
+		$this->account()->state->hijackedId = NULL;
 		$back = $hijacker > 0 && $hijacked === (int) Session::id()
 			? UserLookup::byId($this->scope, $hijacker)
 			: NULL;
@@ -143,7 +133,7 @@ switch ($this->action) {
 
 	case 'newDeviceCode':
 		SignInCodes::dropOffer();
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 
 	case 'checkDeviceCode':
@@ -151,7 +141,7 @@ switch ($this->action) {
 			\message::error('That code is wrong or has expired.')->target('deviceBox');
 			\clientDocument::replaceInner($this->scanFeedback, \message::flush('deviceBox'));
 		} else {
-			$this->updateView('main');
+			$this->account()->updateView('main');
 		}
 		break;
 
@@ -197,7 +187,7 @@ switch ($this->action) {
 			Devices::revokeAllOf((int) $this->me->id, Devices::current()?->id, 'user');
 			\message::confirm('Your other devices are signed out.')->target('devices');
 		}
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 
 	case 'revokeOwnDevice':
@@ -206,7 +196,7 @@ switch ($this->action) {
 			Devices::revoke($device, 'user');
 			\message::confirm('Device signed out.')->target('devices');
 		}
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 
 	case 'revokeScreenDevice':
@@ -216,7 +206,7 @@ switch ($this->action) {
 			Devices::revoke($device, 'admin');
 			\message::confirm('Device signed out.')->target('devicesScreen');
 		}
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 
 	case 'uploadPortrait':
@@ -226,16 +216,16 @@ switch ($this->action) {
 				\message::error($error)->target('portrait');
 			}
 		}
-		$this->updateView('main');
-		$this->updateView('signetmenu');
+		$this->account()->updateView('main');
+		$this->account()->updateView('signetmenu');
 		break;
 
 	case 'removePortrait':
 		if ($this->me) {
 			Portrait::remove((int) $this->me->id);
 		}
-		$this->updateView('main');
-		$this->updateView('signetmenu');
+		$this->account()->updateView('main');
+		$this->account()->updateView('signetmenu');
 		break;
 
 	case 'updateUserName':
@@ -251,6 +241,6 @@ switch ($this->action) {
 				$this->scope->save(UserOperator::assign($this->me, $field, $value));
 			}
 		}
-		$this->updateView('main');
+		$this->account()->updateView('main');
 		break;
 }

@@ -22,7 +22,7 @@ try {
  // Render the real reset form without a project or sending email.
  const reset=render('resetPassword');
  await page.setContent(`<style>${css}</style><body class="cms"><div class="authCard">${reset}</div></body>`);
- assert.equal(await page.locator('.authLinks a').getAttribute('href'),'?method=password');
+ assert.equal(await page.locator('.authLinks a').getAttribute('href'),'/auth/?method=password');
  assert.ok((await page.locator('.authFoot a').getAttribute('href')).endsWith('?method=choose'));
  // Force Chromium's autofill pseudo-state; author palette must cover its fill.
  await page.addStyleTag({content:':root{--cmsCanvas:#ffffff;--cmsTextColor:#172023}'});

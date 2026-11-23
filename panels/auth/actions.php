@@ -1,6 +1,17 @@
 <?php
 
-/** @var \Systopic\System\Panels\Root\Auth\Panel $this */
+/**
+ * Also the actions of the pages below auth/ (their actions.php includes this
+ * one): $this is the page then. The card, its form and its state are auth's.
+ *
+ * A form posts to its own page. What went through goes on to the next page
+ * by redirect - and draws nothing here (`$renderStyle = 'none'`), so its
+ * message is still in the session for that page. What failed stays, with
+ * its message (refuse()). Only the answer to a sign-in has no address of its
+ * own (signedIn, passkeySetup): a signed-in visitor of auth/ is sent on.
+ *
+ * @var \Systopic\System\Panels\Root\Auth\Panel $this
+ */
 
 use Systopic\System\Auth\DeviceCode;
 use Systopic\System\Auth\SignInCodes;
@@ -8,6 +19,13 @@ use Systopic\System\Auth\SignInLog;
 use Systopic\System\Queries\UserLookup\UserLookup;
 use Systopic\System\Tables\Users\Model as User;
 use Systopic\System\Tables\Users\Operator as UserOperator;
+
+$auth = $this->auth();
+/** On to another page, drawing nothing here. */
+$goTo = function (string $view, array $get = []) use ($auth, &$renderStyle): void {
+	$renderStyle = 'none';
+	\http::redirect($auth->viewHref($view) . ($get === [] ? '' : '?' . http_build_query($get)));
+};
 
 if (str_starts_with((string) $this->action, 'passkey')) {
     \Systopic\System\Auth\Passkeys::respond($this->action, !\Systopic\System\Auth\Session::active());
@@ -21,15 +39,15 @@ switch ($this->action) {
     case 'continueWithoutPasskey':
         if (\Systopic\System\Auth\Session::active()) {
             $target = \Systopic\System\Auth\Passkeys::completeSetup();
-            $this->form = 'signedIn';
-            $this->updateView('main');
+            $auth->form = 'signedIn';
+            $auth->updateView('main');
             $this->enterCms(2, $target);
             break;
         }
-        $this->form = 'login';
-        $this->updateView('main');
+        $goTo('login');
         break;
 
+	// Links of older pages and other sites (linkable): the pages have addresses now.
 	case 'register':
 	case 'login':
 	case 'resetPassword':
@@ -37,85 +55,85 @@ switch ($this->action) {
 	case 'imprint':
 	case 'privacy':
 	case 'releases':
-		$this->form = $this->action;
-		$this->updateView('main');
+		$goTo($this->action);
 		break;
 
 	case 'createAccount':
-		$this->form = 'register';
 		$email = (string) \http::posted('email_create', '');
 		$whitelist = str_replace('.', '\.', implode('|', defined('ACCOUNT_WHITELIST') ? ACCOUNT_WHITELIST : []));
 		if ($whitelist === '' || !preg_match("~^[a-z0-9_.-]*($whitelist)$~i", $email)) {
-			$this->refuse('The email address given is not whitelisted. <br>Please ask a user administrator to invite you.');
+			$this->refuse('The email address given is not whitelisted. <br>Please ask a user administrator to invite you.', 'register');
 			break;
 		}
 		// The same answer whether or not the address has an account.
 		if (\Systopic\System\Auth\Throttle::spend() && !UserLookup::byName($this->scope, $email)) {
 			$user = UserOperator::register($email, UserLookup::byName($this->scope, strtolower(strstr($email, '@', TRUE) ?: $email)) !== NULL);
-			$this->sendActivation($user);
+			if (!$this->sendActivation($user)) {
+				$this->refuse('The email could not be sent. Please try again later.', 'register');
+				break;
+			}
 			$this->scope->save($user);
 		}
 		\message::confirm('If this address can be registered, an activation code is on its way - please check your inbox');
-		$this->form = 'activationCode';
-		$this->updateView('main');
+		$goTo('activationCode');
 		break;
 
 	case 'sendResetCode':
-		// The same answer whether or not the address has an account.
+		// The same answer whether or not the address has an account. Only a
+		// mail that could not go out is said - the mail server's problem,
+		// nothing the visitor chose.
 		$user = \Systopic\System\Auth\Throttle::spend() ? UserLookup::byName($this->scope, (string) \http::posted('email_reset', '')) : NULL;
 		if ($user !== NULL) {
 			UserOperator::newActivationKey($user);
-			if ($this->sendResetPassword($user)) {
-				$this->scope->save($user);
+			if (!$this->sendResetPassword($user)) {
+				$this->refuse('The email could not be sent. Please try again later.', 'resetPassword');
+				break;
 			}
+			$this->scope->save($user);
 		}
 		\message::confirm('If this address is registered, a code to reset your password is on its way - please check your inbox');
-		$this->form = 'resetCode';
-		$this->updateView('main');
+		$goTo('resetCode');
 		break;
 
 	case 'activate':
 	case 'reset':
-		// The link of an activation or reset mail (GET, the page renders after).
-        // Rendering checks the key before exposing password fields, including
-        // expired, missing and already consumed links.
-        $this->form = 'setPassword';
-        $this->updateView('main');
+		// The link of an activation or reset mail, or the code typed in: the
+		// page that sets the password checks the key before it shows a field.
+		$goTo('setPassword', ['key' => (string) \http::get('key', '')]);
 		break;
 
 	case 'setPassword':
 		$user = $this->keyUser;
 		if ($user === NULL || !UserOperator::keyValid($user)) {
-			$this->form = 'setPassword';
-            $this->updateView('main');
+			$auth->form = 'setPassword';
+            $auth->updateView('main');
 			break;
 		}
-		$this->form = 'setPassword';
 		$problems = UserOperator::passwordProblems((string) \http::posted('password'), (string) \http::posted('password_repeat'), STAGE === 'LIVE');
 		if ($problems !== []) {
-			$this->refuse(implode('<br>', $problems));
+			$this->refuse(implode('<br>', $problems), 'setPassword');
 			break;
 		}
 		$this->scope->save(UserOperator::activate($user, (string) \http::posted('password')));
 		$this->signIn($user, \Systopic\System\Auth\SignInLog::EMAIL_LINK);
 		\message::confirm('Your new password has been set');
-		$this->form = 'signedIn';
+		$auth->form = 'signedIn';
 		$this->enterCms(2);
-		$this->updateView('main');
+		$auth->updateView('main');
 		break;
 
 	case 'signInMethod':
 		$method = (string) \http::dataset('method');
-		$this->state->signInMethod = in_array($method, ['code', 'device_code', 'passkey', 'password', 'choose'], true) ? $method : 'choose';
-		$this->form = 'login';
-		if ($this->signInMethod() === 'device_code' && DeviceCode::current() === null) {
+		$auth->state->signInMethod = in_array($method, ['code', 'device_code', 'passkey', 'password', 'choose'], true) ? $method : 'choose';
+		$auth->form = 'login';
+		if ($auth->signInMethod() === 'device_code' && DeviceCode::current() === null) {
 			DeviceCode::begin();
 		}
-		$this->updateView('main');
+		$auth->updateView('main');
 		break;
 
 	case 'redeemCode':
-        $this->state->signInMethod = 'code';
+        $auth->state->signInMethod = 'code';
 		$code = SignInCodes::redeem((string) (\http::posted('code') ?: \http::post('code', '')));
 		$user = $code !== null ? UserLookup::byId($this->scope, (int) $code->relationId('user')) : null;
 		if ($user === null) {
@@ -133,12 +151,12 @@ switch ($this->action) {
 		$this->signIn($user, SignInLog::CODE);
         \Systopic\System\Auth\SecurityNotice::deviceSignedIn($user, $code);
 		if ((string) \http::posted('passkey_supported', '') === '1' && $user->type !== User::SCREEN && \Systopic\System\Auth\Passkeys::offerSetup($user)) {
-			$this->form = 'passkeySetup';
-			$this->updateView('main');
+			$auth->form = 'passkeySetup';
+			$auth->updateView('main');
 			break;
 		}
-		$this->form = 'signedIn';
-		$this->updateView('main');
+		$auth->form = 'signedIn';
+		$auth->updateView('main');
         $target = null;
         if ($user->type === User::SCREEN) {
             \Systopic\System\Auth\Session::takeReturn();
@@ -156,16 +174,16 @@ switch ($this->action) {
 		}
 		$this->signIn($user, \Systopic\System\Auth\SignInLog::PASSWORD);
 		if ((string) \http::posted('passkey_supported', '') === '1' && \Systopic\System\Auth\Passkeys::offerSetup($user)) {
-			$this->form = 'passkeySetup';
-			$this->updateView('main');
+			$auth->form = 'passkeySetup';
+			$auth->updateView('main');
 		} else {
-			$this->form = 'signedIn';
-			$this->updateView('main');
+			$auth->form = 'signedIn';
+			$auth->updateView('main');
 			$this->enterCms(2);
 		}
 		break;
 
 	case 'logout':
-		$this->form = 'loggedOut';
+		$goTo('loggedOut');
 		break;
 }

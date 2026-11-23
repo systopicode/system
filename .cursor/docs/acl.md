@@ -139,7 +139,7 @@ Setzen über `Nodes\Operator::withAcl($node, $acl)` (eigene ACL) und
 `inheritingAcl($node)` (wieder erben), dann speichern.
 
 In der Oberfläche: Seitenleiste von `admin/pages/` → Content → Permissions
-(`packages/cms/panels/admin/010_pages/sidebar/045_permissions.tpl.php`,
+(`packages/cms/panels/admin/010_pages/sidebar/010_content/040_permissions/main.tpl.php`,
 `actions.permissions.php`). Wer nicht Superuser ist, schaltet nur Gruppen
 um, auf die er Schreibrecht hat.
 

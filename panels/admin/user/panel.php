@@ -14,8 +14,70 @@ use Systopic\System\Queries\UserLookup\UserLookup;
  *
  * The row is read and written through the ORM; login, logout and the adopted
  * ("fake") roles are session matters of the `\user` service.
+ *
+ * Its sections are panels below it, sharing this class (`bequests`):
+ *
+ *   admin/user/profile/  security/  devices/  pairing/  preferences/
+ *
+ * This panel draws the frame (main.tpl.php: head, section menu, the phone
+ * sheet), the section its own main.tpl.php inside. On a desktop the account
+ * opens the section that was open last (`rememberOrOpenChild()`). A phone
+ * stays on the account's own address, the menu, until a section is chosen.
+ * A section's requests go to its own address; its actions.php is this one.
  */
 class Panel extends CmsPanel {
+
+	/** The sections share this class. */
+	public bool $bequests = true;
+
+	/** The sections: name => label, what it is for, icon. */
+	public const SECTIONS = [
+		'profile' => ['Profile', 'Edit your photo and account details.', 'id-card'],
+		'security' => ['Sign-in & Security', 'Manage how you sign in.', 'shield-check'],
+		'devices' => ['My devices', 'Review your devices or add a new one.', 'phone-laptop'],
+		'pairing' => ['Pairing & Authorization', 'Pair a screen or authorize another person.', 'qrcode'],
+		'preferences' => ['Preferences', 'Choose an appearance or reset your layout.', 'sliders'],
+	];
+
+	/** The account panel itself - from a section, too. */
+	public function account(): self {
+		$panel = $this;
+		while ($panel->parent instanceof self) {
+			$panel = $panel->parent;
+		}
+		return $panel;
+	}
+
+	/** True on a section, false on the account. */
+	public bool $isSection {
+		get => $this->parent instanceof self;
+	}
+
+	public function onBuild() {
+		parent::onBuild();
+		if ($this->isSection) {
+			$this->label = self::SECTIONS[$this->name][0] ?? $this->label;
+			// pairing works with sign-in codes only
+			if ($this->name === 'pairing') {
+				$this->inNavi = \Systopic\System\Auth\SignInCodes::available();
+			}
+		}
+	}
+
+	public function onLoad() {
+		parent::onLoad();
+		if ($this->isSection || !empty($this->action) || \http::$method !== 'GET') {
+			return;
+		}
+		// A device code by link (DeviceCode::url) to the account: its dialog
+		// sits in the frame, any section shows it. The redirect below would drop the code.
+		$code = (string) \http::get('deviceCode', '');
+		if ($code !== '' && $this->inPath() && $this->childSelected === null) {
+			\http::redirect($this->child('devices')->href . '?deviceCode=' . rawurlencode($code));
+			return;   // an ajax redirect is a command, the request goes on
+		}
+		$this->rememberOrOpenChild();
+	}
 
 	/** The logged-in user's row — NULL for the anonymous or recovery user. */
 	public ?User $me {
@@ -89,17 +151,21 @@ class Panel extends CmsPanel {
 
     public function onLoadSelected() {
         parent::onLoadSelected();
-        // Browser history visits section addresses without invoking an action.
+        // Another section, or back to the menu: the frame shows which one is
+        // open (menu, title, the phone sheet), so it is drawn again with it.
         if (\http::ajax() && \http::$method === 'GET' && empty($this->action)) {
-            $this->updateView('main');
+            $this->account()->updateView('main');
         }
     }
 
 	function getDefaultState() {
 		$state = parent::getDefaultState();
+		if ($this->isSection) {
+			return $state;
+		}
 		$state->hijackerId = NULL;   // set by admin/access' hijackUser, for "Back to my account"
 		$state->hijackedId = NULL;
-        $state->accountSection = 'devices';
+		$state->openChild = 'devices';   // the section open last (rememberOrOpenChild)
 		return $state;
 	}
 

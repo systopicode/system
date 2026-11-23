@@ -12,12 +12,22 @@ use Systopic\System\Tables\Users\Model as User;
  * Pairing one screen (`?user_id=`), apart from editing it: the right
  * `authScreens` is enough here, the lightbox of `edit` takes `cmsAdmin`. The
  * screen is settled by the row that was clicked, so nobody chooses an account.
- * The row has two actions: `&way=scan` takes the device code of a screen,
- * without it an auth code is made.
+ * The row has two actions, panels below this one sharing its class
+ * (`bequests`): `pair/scan/` takes the device code of a screen,
+ * `pair/create/` makes an auth code.
  */
 class Panel extends CmsPanel
 {
     public bool $inNavi = false;
+
+    /** The ways share this class. */
+    public bool $bequests = true;
+
+    /** The pair panel itself - from a way, too. */
+    public function pair(): self
+    {
+        return $this->parent instanceof self ? $this->parent : $this;
+    }
 
     public ?User $screen {
         get {
@@ -28,7 +38,7 @@ class Panel extends CmsPanel
 
     public bool $scanning {
         get {
-            return \http::get('way') === 'scan' || $this->action === 'approveDeviceCode';
+            return ($this->parent instanceof self && $this->name === 'scan') || $this->action === 'approveDeviceCode';
         }
     }
 

@@ -18,11 +18,37 @@ use Systopic\System\Tables\Users\Model as User;
 class Panel extends PanelNode {
 
 	/**
-	 * Which form `main.tpl.php` shows: login, register, resetPassword,
-	 * resetCode, activationCode, setPassword. Actions set it.
+	 * Which form `main.tpl.php` shows. The address says it: auth/ is the
+	 * login, every other page is a panel below (VIEWS). Only the answer to a
+	 * sign-in sets it: signedIn, passkeySetup (no address - see actions.php).
 	 */
 	public string $form = 'login';
     public ?string $successTarget = null;
+
+	/** The footer texts, each a panel below this one: auth/releases/ ... (their templates are here). */
+	public const TEXTS = ['releases', 'license', 'imprint', 'privacy'];
+
+	/**
+	 * The pages below auth/, each a panel sharing this class (`bequests`),
+	 * drawn in this card (body.tpl.php is here). A form posts to its own page
+	 * (`./action`, actions.php is this one); what succeeded goes on to the
+	 * next page by redirect, what failed stays with its message.
+	 */
+	public const VIEWS = ['register', 'resetPassword', 'resetCode', 'activationCode', 'setPassword', 'loggedOut', ...self::TEXTS];
+
+	/** The pages share this class. */
+	public bool $bequests = true;
+
+	/** The auth panel itself - from a page below it, too. */
+	public function auth(): self {
+		return $this->parent instanceof self ? $this->parent : $this;
+	}
+
+	/** The address of a page: auth/ for the login, auth/<view>/ else. */
+	public function viewHref(string $view): string {
+		$auth = $this->auth();
+		return $view === 'login' ? $auth->href : $auth->child($view)->href;
+	}
 
 	/** '' follows the config. choose is the method list. */
 	public function getDefaultState() {
@@ -61,8 +87,15 @@ class Panel extends PanelNode {
 		// screen unless the view is marked, and the browser's back button
 		// is one of those changes.
 		$get = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') && !isset($_SERVER['HTTP_X_DEVICE_CODE_POLL']);
-		$view = (string) \http::get('view', '');
-		if ($get && in_array($view, ['login', 'resetPassword', 'resetCode', 'activationCode', 'setPassword', 'license', 'imprint', 'privacy', 'releases'], true)) {
+		// `?view=` of older links: the page has an address of its own now.
+		$asked = (string) \http::get('view', '');
+		if ($get && $this->childSelected === null && in_array($asked, self::VIEWS, true)) {
+			\http::redirect($this->viewHref($asked));
+			return;
+		}
+		// The pages are panels below this one (auth/resetPassword/ ...), drawn in this card.
+		$view = $this->childSelected?->name;
+		if (in_array($view, self::VIEWS, true)) {
 			$this->form = $view;
 		}
 		if ($get) {
@@ -114,7 +147,8 @@ class Panel extends PanelNode {
 	 * the passkey.
 	 */
 	function onBuild() {
-		if ((\app::request()->modulePath[0] ?? '') !== 'auth') {
+		// once, on auth/ itself - its pages share the class
+		if ($this->parent instanceof self || (\app::request()->modulePath[0] ?? '') !== 'auth') {
 			return;
 		}
 		$action = (string) \app::request()->action;
@@ -156,9 +190,9 @@ class Panel extends PanelNode {
 	 * document. Back to the page that sent here, if one did.
 	 */
 	function enterCms(float $delay = 0, ?string $target = null): void {
-        $this->successTarget = $target ?? \Systopic\System\Auth\Session::takeReturn() ?? \http::$root . 'admin/';
+        $this->auth()->successTarget = $target ?? \Systopic\System\Auth\Session::takeReturn() ?? \http::$root . 'admin/';
 		\client::addCommand('redirect')
-			->data(['path' => $this->successTarget, 'action' => '', 'get' => [], 'method' => 'load'])
+			->data(['path' => $this->auth()->successTarget, 'action' => '', 'get' => [], 'method' => 'load'])
 			->delay($delay);
 	}
 
@@ -166,8 +200,9 @@ class Panel extends PanelNode {
 	function refuse(string $message, ?string $form = NULL): void {
 		\message::error($message);
 		\client::removeClass('form.loading', 'loading');
-		$this->form = $form ?? $this->form;
-		$this->updateView('main');
+		$auth = $this->auth();   // the card is drawn by auth/, also for a page below it
+		$auth->form = $form ?? $auth->form;
+		$auth->updateView('main');
 	}
 
 	function sendActivation(User $user) {
@@ -190,7 +225,7 @@ class Panel extends PanelNode {
 	function sendEmail($template, $subject, User $user) {
 		try {
 			ob_start();
-			include \fs::toNative(rtrim($this->absPath, '/') . '/' . $template);
+			include \fs::toNative(rtrim($this->auth()->absPath, '/') . '/' . $template);
 			$body = ob_get_clean();
 			return (new \emailSmtp())
 				->sensitive()

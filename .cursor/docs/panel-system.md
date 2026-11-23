@@ -494,6 +494,69 @@ Place a `panels/<same-name>/` folder in `projects/<project>/panels/`.
 Without `panel.php` / `module.php` you only override templates /
 sub-folders. With one of those class files you also override the class.
 
+### Sections, tabs, ways: subpanels, not query parameters
+
+Whatever a panel switches between that a user navigates to (the sections
+of the account, the tabs of the user editor, the ways of pairing, the legal
+texts) is a **panel below it**, with its own address. No
+`?section=` / `?view=` / `?way=`, no `show…` action, no tab in state.
+Since 2026-11-23:
+
+| Where | Subpanels |
+|---|---|
+| `admin/user/` | `profile/ security/ devices/ pairing/ preferences/` |
+| `admin/access/users/edit/`, `…/screens/edit/` | `general/ roles/ access/ signins/ email/ maintenance/` (`?user_id=` stays) |
+| `admin/access/users/pair/`, `…/screens/pair/` | `scan/ create/` |
+| `admin/legal/`, `auth/` | `releases/ license/ imprint/ privacy/` |
+| `auth/` | `register/ resetPassword/ resetCode/ activationCode/ setPassword/ loggedOut/` (`?view=` redirects) |
+| `admin/pages/sidebar/` (cms) | groups `content/ seo/ publishing/`, below each its sections - no address |
+
+How it is built (model: the image editor in cms, `editor/file/image/`):
+
+- The parent sets `public bool $bequests = true;`: the children share its
+  class, their folders carry no `panel.php`. A method walks up to the
+  parent (`account()`, `editor()`, `pair()`, `legal()`), a property says
+  which child is on screen (`$this->tab`, `$this->way`, `$this->page`).
+- **Who renders.** Either the parent draws a frame and opens the child:
+  `$this->withChildSelected('main')` (account: the section draws its own
+  `main.tpl.php`; auth: the card around `auth/<page>/main.tpl.php`, the
+  admin/legal lightbox reuses those of the texts). Or the child draws the parent's view: its folder has
+  stubs `include dirname(__DIR__) . '/lightbox.tpl.php';` (user editor,
+  pair, legal), `$this` is the child then.
+- **Requests** go to the child's address (relative `data-on_click`,
+  `$this->href . 'action'`). Its `actions.php` is a stub including the
+  parent's. In there, state and views that belong to the parent go through
+  it: `$this->account()->state->…`, `$this->editor()->parent->updateView('main')`.
+  Rights are inherited (controlmap).
+- **The parent's own address.** A menu remembers the child that was open
+  (`state->openChild`, `rememberOrOpenChild()`: desktop redirects, a phone
+  stays on the menu, `?branch=1` too). Its redirect drops the query: where
+  the query matters, redirect yourself (user editor `?user_id=`, account
+  `?deviceCode=`), and `return` after an ajax redirect - it is a command,
+  the request goes on.
+- **Forms: post, then redirect** (auth). A form posts to its own page
+  (`action=sendResetCode` on `auth/resetPassword/`). What went through
+  redirects to the next page (`auth/resetCode/`) and sets
+  `$renderStyle = 'none'`: an ajax redirect is a command, the request would
+  render on and use up the message the next page is to show (messages live
+  in the session). What failed stays, with its message. Only the answer to
+  a sign-in has no address (`signedIn`, `passkeySetup`): auth/ sends a
+  signed-in visitor on, there is no page to go back to.
+- **Not a navigation target** (the pages sidebar): still subpanels, opened
+  by name in loops (`$this->withChild($group, 'sections', fn($group) => …
+  $group->withChild($section, 'main'))`, `openChild` needs no template of
+  the view). The tab chosen is the sidebar's state, a fold's open/closed
+  the section's own (`state->open`, `sidebar/toggleSection` from the
+  browser's `toggle`, a quiet answer that stores the state itself). The
+  builder passes a class one level only (`bequests`): a group sets
+  `$this->bequests = true` again in `onBuild()` for its sections.
+- Every child folder needs a file, or git drops it: a stub, or a
+  `panel.config.json`.
+
+The client treats a GET to another address as a navigation: the focused
+element is not kept (`sys.core.server.navigating`, `domLayer.rebuild()`,
+`core/focus.js`). A GET to the same address and every PUT keep it.
+
 ### Add a new with* helper
 
 Add a method to `PanelNode` that delegates to a navigator open*-call via

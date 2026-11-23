@@ -19,7 +19,16 @@ $frontendLogo = \Systopic\System\Auth\Branding::href('img/logo.svg') ?? \Systopi
 			<img src="<?= htmlspecialchars(\Systopic\System\Settings\ThemeAssets::href($logoOwn ? 'logo' : 'wordLight'), ENT_QUOTES) ?>" alt="fluxo">
 		</a>
 	<?php } ?>
-	<?php $this->withView($this->form ?: 'login'); ?>
+	<?php
+	// A page below auth/ draws itself (<page>/main.tpl.php); the login and
+	// the answers to a sign-in (signedIn, passkeySetup) are views of auth/.
+	$form = $this->form ?: 'login';
+	if ($this->childSelected?->name === $form) {
+		$this->withChildSelected('main');
+	} else {
+		$this->withView($form);
+	}
+	?>
 	<?php if (!in_array((string) ($this->form ?? 'login'), ['login', 'signedIn', 'passkeySetup', 'loggedOut', 'resetPassword', 'resetCode', 'activationCode', 'setPassword', 'register'], true)) { ?>
 		<p class="authFoot"><a class="button transparent authSwitch ajax" href="<?= htmlspecialchars((string) $this->href, ENT_QUOTES) ?>?method=choose"><i class="cmsIcon cmsIcon-arrow-left"></i> Use another method</a></p>
 	<?php } ?>

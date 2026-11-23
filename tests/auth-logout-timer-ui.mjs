@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 const {chromium}=await import(process.env.FLUXO_PLAYWRIGHT_MODULE);
-const html=execFileSync(process.env.FLUXO_PHP || 'php',['-r',`class http {public static $root='https://fluxo.test/';} include '${process.cwd()}/../system/panels/auth/loggedOut.tpl.php';`],{encoding:'utf8'});
+const html=execFileSync(process.env.FLUXO_PHP || 'php',['-r',`class http {public static $root='https://fluxo.test/';} include '${process.cwd()}/../system/panels/auth/110_loggedOut/main.tpl.php';`],{encoding:'utf8'});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try {
  for(const mode of ['automatic','click','replaced']) {

@@ -87,11 +87,11 @@ $revision = \Systopic\System\Sys\Release::revision();
 		<?php } ?>
 	</div>
 	<footer class="authFooter dashFooter">
-		<span>© <?= date('Y') ?> systopic GmbH · <a class="ajax" href="<?= $e(\http::$root . 'admin/legal/') ?>?page=releases" title="Release notes">GUI <?= $e($gui) ?><?= $revision !== '' ? ' · ' . $e($revision) : '' ?></a></span>
+		<span>© <?= date('Y') ?> systopic GmbH · <a class="ajax" href="<?= $e(\http::$root . 'admin/legal/releases/') ?>" title="Release notes">GUI <?= $e($gui) ?><?= $revision !== '' ? ' · ' . $e($revision) : '' ?></a></span>
 		<nav>
-			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/') ?>?page=license"><i class="cmsIcon cmsIcon-file-contract"></i> License</a>
-			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/') ?>?page=imprint"><i class="cmsIcon cmsIcon-building"></i> Imprint</a>
-			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/') ?>?page=privacy"><i class="cmsIcon cmsIcon-shield-halved"></i> Privacy</a>
+			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/license/') ?>"><i class="cmsIcon cmsIcon-file-contract"></i> License</a>
+			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/imprint/') ?>"><i class="cmsIcon cmsIcon-building"></i> Imprint</a>
+			<a class="ajax" href="<?= $e(\http::$root . 'admin/legal/privacy/') ?>"><i class="cmsIcon cmsIcon-shield-halved"></i> Privacy</a>
 			<a href="https://fluxo-help.1f2c.de" target="_blank" rel="noopener"><i class="cmsIcon cmsIcon-question-circle"></i> Help</a>
 		</nav>
 	</footer>

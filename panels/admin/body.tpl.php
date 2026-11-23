@@ -194,6 +194,11 @@ if ($behind !== '') {
 				});
 				document.querySelectorAll('aside.cms details.sidebarSection:not([data-ready])').forEach(function (section) {
 					section.setAttribute('data-ready', '');
+					// a fold of the pages sidebar is a panel: the server drew it open or closed
+					if (section.hasAttribute('data-toggle-href')) {
+						section.setAttribute('data-drawn-open', section.open ? '1' : '');
+						return;
+					}
 					section.open = closedSections.indexOf(section.getAttribute('data-section')) === -1;
 				});
 				document.querySelectorAll('ul.tree span.label[contenteditable="plaintext-only"]:not([data-ready])').forEach(function (label) {
@@ -211,6 +216,18 @@ if ($behind !== '') {
 				var section = event.target;
 				if (!section.matches || !section.matches('aside.cms details.sidebarSection[data-ready]')) return;
 				var name = section.getAttribute('data-section');
+				// the pages sidebar keeps it in the fold's panel state (sidebar/toggleSection)
+				var toggleHref = section.getAttribute('data-toggle-href');
+				if (toggleHref) {
+					// drawn open fires toggle too: only a change is sent
+					var open = section.open ? '1' : '';
+					if (section.getAttribute('data-drawn-open') === open) return;
+					section.setAttribute('data-drawn-open', open);
+					var call = new sys.core.server.call({method: 'put', form: {group: section.getAttribute('data-group') || '', section: name, open: section.open ? '1' : ''}});
+					call.background = true;
+					call.send(toggleHref);
+					return;
+				}
 				var index = closedSections.indexOf(name);
 				if (section.open) {
 					if (index !== -1) closedSections.splice(index, 1);

@@ -56,21 +56,12 @@ switch ($this->action) {
         }
         \message::confirm($user->isBlocked ? 'Account blocked. Existing sessions and devices can no longer sign in.' : 'Account unblocked. Sign in again to reconnect devices.');
         $this->updateView('user');
-        $this->parent->updateView('main');
+        $this->editor()->parent->updateView('main');
         break;
-
-	case 'userTab':
-		$tab = (string) \http::dataset('tab');
-		if (in_array($tab, ['general', 'roles', 'access', 'signins', 'maintenance', 'email'], true) && ($tab !== 'email' || \Systopic\System\Auth\Session::isSuperuser())) {
-			$this->state->userTab = $tab;
-		}
-		$this->updateView('user');
-		break;
 
     case 'moreEmails':
         if (!\Systopic\System\Auth\Session::isSuperuser()) break;
-        $this->state->userTab = 'email';
-        $this->state->emailsAll = empty($this->state->emailsAll);
+        $this->editor()->state->emailsAll = empty($this->editor()->state->emailsAll);
         $this->updateView('user');
         break;
 
@@ -79,21 +70,18 @@ switch ($this->action) {
             \message::error('Only a superuser can delete email logs.');
             break;
         }
-        $this->state->userTab = 'email';
         \Systopic\System\Maintenance\RetainedLogs::clearEmailsFor((string) $user->email);
         \message::confirm('Email log for this account deleted.');
         $this->updateView('user');
         break;
 
 	case 'moreSignIns':
-		$this->state->userTab = 'signins';
-		$this->state->signInsAll = empty($this->state->signInsAll);
+		$this->editor()->state->signInsAll = empty($this->editor()->state->signInsAll);
 		$this->updateView('user');
 		break;
 
 	case 'showAllDevices':
-		$this->state->userTab = 'access';
-		$this->state->devicesAll = empty($this->state->devicesAll);
+		$this->editor()->state->devicesAll = empty($this->editor()->state->devicesAll);
 		$this->updateView('user');
 		break;
 
@@ -113,7 +101,7 @@ switch ($this->action) {
 			$this->scope->save(UserOperator::assign($user, $field, $value));
 		}
 		$this->updateView('user');
-		$this->parent->updateView('main');
+		$this->editor()->parent->updateView('main');
 		break;
 
 	case 'makeSuperuser':
@@ -124,7 +112,7 @@ switch ($this->action) {
 			$this->scope->save(...UserOperator::superuser($user, $this->action === 'makeSuperuser', \Systopic\System\Auth\Session::id()));
 		}
 		$this->updateView('lightbox');
-		$this->parent->updateView('main');
+		$this->editor()->parent->updateView('main');
 		break;
 
 	case 'toggleUserRole':
@@ -140,7 +128,7 @@ switch ($this->action) {
 			}
 		}
 		$this->updateView('lightbox');
-		$this->parent->updateView('main');
+		$this->editor()->parent->updateView('main');
 		break;
 
 	case 'uploadPortrait':
@@ -191,20 +179,18 @@ switch ($this->action) {
 		$removedUserId = (int) $user->id;
         $this->scope->remove(...$gone);
         Portrait::remove($removedUserId);
-		$this->parent->updateView('main');
-		\http::redirect('../');
+		$this->editor()->parent->updateView('main');
+		\http::redirect($this->editor()->parent->href);
 		break;
 
 	// ---------------------------------------- codes and devices (Auth\SignInCodes, Auth\Devices)
 
 	case 'updateUserType':
-		$this->state->userTab = 'general';
 		\message::error('The account type cannot be changed.')->target('account');
 		$this->updateView('lightbox');
 		break;
 
 	case 'clearSignIns':
-		$this->state->userTab = 'signins';
 		if (!\Systopic\System\Auth\Session::isSuperuser()) {
 			\message::error('Only a superuser can delete a sign-in log.');
 		} else {
@@ -218,7 +204,6 @@ switch ($this->action) {
 		if (!SignInCodes::available()) {
 			break;
 		}
-		$this->state->userTab = 'access';
 		if ((string) $user->email === '') {
 			\message::error('Add an email address before creating a sign-in code.');
 			$this->updateView('lightbox');

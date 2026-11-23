@@ -18,7 +18,7 @@ $authCode = (string) (\http::posted('code') ?: $code);
 $authCodeAttempted = $this->action === 'redeemCode';
 $authUsername = (string) \http::posted('username', '');
 $authPassword = (string) \http::posted('password', '');
-$authForgot = '?view=resetPassword';
+$authForgot = $this->viewHref('resetPassword');
 $authRegister = null;
 $authForgotClass = 'ajax';
 $authEndpoint = \http::$root . 'auth/';

@@ -29,6 +29,7 @@ class ActionFixture {
  function __construct(public string $action,public string $authKind){$this->me=(object)['id'=>42];}
  function __get($key){if($key==='scanFeedback')return (new \Systopic\System\Panels\Root\Admin\User\Panel)->scanFeedback;throw new RuntimeException($key);}
  function updateView($view){$this->updates[]=$view;}
+ function account(){return $this;}
  function run(){include dirname(__DIR__).'/panels/admin/user/actions.php';$this->renderStyle=$renderStyle??null;}
 }
 function runAction($action,$post=[],$form=[],$kind='self'){

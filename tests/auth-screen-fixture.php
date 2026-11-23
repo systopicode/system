@@ -12,7 +12,7 @@ namespace {
  if ($view === 'setPassword') {
   $context = new class {
    public $keyUser;
-   function render() { include dirname(__DIR__).'/panels/auth/setPassword.tpl.php'; }
+   function render() { include dirname(__DIR__).'/panels/auth/100_setPassword/main.tpl.php'; }
   };
   $context->keyUser = new \Systopic\System\Tables\Users\Model();
   $context->keyUser->activationKey = 'fixture';
@@ -22,6 +22,6 @@ namespace {
  if(in_array($view,['password','passkey','signedIn'],true)) {
   $authMethod=$view;$authPasskey=$view==='passkey';$authCodes=false;$authEndpoint='/auth/';$authForgot='?view=resetPassword';$authForgotClass='ajax';
   include dirname(__DIR__).'/src/Auth/login.card.tpl.php';
- } elseif(in_array($view,['resetPassword','resetCode','activationCode','setPassword','register','loggedOut'],true)) include dirname(__DIR__).'/panels/auth/'.$view.'.tpl.php';
+ } elseif(in_array($view,['resetPassword','resetCode','activationCode','setPassword','register','loggedOut'],true)) include glob(dirname(__DIR__).'/panels/auth/*_'.$view.'/main.tpl.php')[0];
  else throw new \RuntimeException('Unknown fixture');
 }
