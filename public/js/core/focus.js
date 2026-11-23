@@ -30,6 +30,11 @@
  * When there is no counterpart, the layer is rebuilt as always and the focus
  * is gone. release() notes that, so the blur of the removed element is known
  * to come from a rebuild (sys.processEvent).
+ *
+ * Not on a navigation - a GET to another address (sys.core.server.navigating):
+ * the link that was clicked has no place on the next page, domLayer.rebuild()
+ * releases it without looking. A GET to the same address (a filter form, a
+ * refresh after an action) and every PUT (actions, relay, background) keep it.
  */
 var focusPath = (function () {
 

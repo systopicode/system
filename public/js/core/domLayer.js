@@ -340,6 +340,12 @@
 
 		layer.rebuild = layerData => {
 			var focused = focusPath.focused();
+			// Another address (sys.core.server.navigating): nothing of the page before
+			// stays, the focus neither. Released, so its blur is known to come from here.
+			if (focused && sys.core.server?.navigating && layer.holds(focused)) {
+				focusPath.release(focused);
+				focused = null;
+			}
 			var offsets = layer.scrollOffsets();
 			var release = layer.holdScroll();
 			try {

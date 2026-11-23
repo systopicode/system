@@ -12,6 +12,7 @@ ihn oder lehnt ihn ab.
 | Bereich | Lead | Git |
 |---|---|---|
 | GUI: Layout, CSS, Pylon, Navigation, Client-JS, Optik der Panels | Lars | `sabietzki` |
+| Client-Kern: `public/js/core/domLayer.js`, `core/focus.js`, `core/server/server.js` (Rendern, Fokus, Requests; einzelne Edits von Lars möglich) | Oliver | `ohjay666` |
 | alles andere (Rechte, ORM, Datenbank, Auth, Controlmap, Deployment …) | Oliver | `ohjay666` |
 
 Wer eine Doku in `.cursor/docs/` verantwortet, steht in ihrer zweiten
@@ -62,4 +63,3 @@ Fehlt die Zeile, gilt die Tabelle oben.
 | 2026-11-04 | [Anmeldung umgebaut: was an der GUI hängt](2026-11-04-auth-workflows.md) | Oliver | Lars | offen | umgesetzt wie abgesprochen, Aussehen und gui.md zur Durchsicht |
 | 2026-11-17 | [Editor-Präsenz der Pages über relay statt Abfrage alle 2 s](2026-11-17-editor-presence.md) | Oliver | Lars | offen | 2026-11-20 ohne relay umgesetzt (Präsenz reist mit jedem Request, kein Timer), JS-Block in pages.js zur Durchsicht |
 | 2026-11-19 | [Media Settings und alter Datei-Editor entfernt: was in der GUI übrig ist](2026-11-19-media-settings-gui.md) | Oliver | Lars | offen | Panel und alter Editor weg, totes CSS/JS und gui.md zur Entscheidung |
-| 2026-11-23 | [Anker nach AJAX-Navigation, focusPath-Meldung bei Links](2026-11-23-anchor-after-navigation.md) | Oliver | Lars | offen | Scroll zum Anker in server.js eingebaut (5 Zeilen), focus.js bei Links zur Entscheidung |

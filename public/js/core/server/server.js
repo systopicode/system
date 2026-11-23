@@ -480,7 +480,8 @@ sys.core.server.call = function (data) {
             sys.core.server.pendingScroll = null;
             sys.core.server.pendingY = 0;
         }
-        const userTabChange = call.url?.action === 'userTab' || call.event?.element?.closest?.('.userTabs [data-on_click="userTab"]');
+        // the user editor's tabs are addresses (users/edit/<tab>/), each a GET
+        const userTabChange = !!call.event?.element?.closest?.('.userTabs [role="tab"]');
         if (userTabChange) {
             for (var i = liveScroll.length - 1; i >= 0; i--) {
                 if (document.querySelector(liveScroll[i].selector)?.closest('.cmslightbox.userEdit')) liveScroll.splice(i, 1);
@@ -531,18 +532,26 @@ sys.core.server.call = function (data) {
                             ondonefirstFunc(doneResponse);
                         }
                         var backupContinues = false;
-                        for (var index in call.responses) {
-                            var queued = call.responses[index];
-                            if (queued && queued.command === 'refresh' && queued.data && queued.data.method === 'put' && sys.core.server.backupStep((queued.data.path || '') + (queued.data.action || ''))) {
-                                backupContinues = true;
+                        // A GET to another address is a navigation: the layers it
+                        // rebuilds keep no focused element (core/focus.js, domLayer.rebuild).
+                        // A GET to the same address (a filter, a refresh) and every PUT keep it.
+                        sys.core.server.navigating = method === 'get' && !!call.url?.pathChanged;
+                        try {
+                            for (var index in call.responses) {
+                                var queued = call.responses[index];
+                                if (queued && queued.command === 'refresh' && queued.data && queued.data.method === 'put' && sys.core.server.backupStep((queued.data.path || '') + (queued.data.action || ''))) {
+                                    backupContinues = true;
+                                }
+                                call.response = queued;
+                                call.response.index = index;
+                                l(call.response.command);
+                                new sys.core.server.command(call);
+                                if (call.redirecting) {
+                                    break;
+                                }
                             }
-                            call.response = queued;
-                            call.response.index = index;
-                            l(call.response.command);
-                            new sys.core.server.command(call);
-                            if (call.redirecting) {
-                                break;
-                            }
+                        } finally {
+                            sys.core.server.navigating = false;
                         }
                         // Redirects can reuse an unchanged navigation DOM layer. Its
                         // selection must follow the rendered module, not that old layer.
