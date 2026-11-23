@@ -607,6 +607,11 @@ sys.core.server.call = function (data) {
                                         if (node.scrollTop) node.scrollTop = 0;
                                         if (node.scrollLeft) node.scrollLeft = 0;
                                     });
+                                    // ../ausstellungen/#mai_2025: the new page at its anchor, as a reload does
+                                    var anchor = call.url.hash ? document.getElementById(call.url.hash.replace('#', '')) : null;
+                                    if (anchor) {
+                                        anchor.scrollIntoView(true);
+                                    }
                                 } else {
                                     sys.core.server.restoreScroll(call.scrolled);
                                 }
