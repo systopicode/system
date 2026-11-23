@@ -104,9 +104,11 @@ if ($state['shown'] !== []): ?>
 					<tr class="schemaCardNote">
 						<td colspan="4">
 							No class describes this table.
-							<?= isset($orphans[$table->name])
-								? 'It sits under a prefix the model uses, so it is orphaned.'
-								: 'Its prefix is none the model uses, so it is another application\'s - out of scope, not orphaned.' ?>
+							<?= in_array($table->name, \Systopic\Db\Schema\Registry::retired(), true)
+								? 'A package used to own it and retired it, so it is orphaned.'
+								: (isset($orphans[$table->name])
+									? 'It sits under a prefix the model uses, so it is orphaned.'
+									: 'Its prefix is none the model uses, so it is another application\'s - out of scope, not orphaned.') ?>
 						</td>
 					</tr>
 				<?php endif; ?>

@@ -7,6 +7,9 @@
 
 // The tables of the system — scanned by the ORM on the first Scope.
 \Systopic\Db\Schema\Registry::addTables(__DIR__ . '/src/Tables', 'Systopic\System\Tables');
+// Tables the system owned and has no class for any more: db audit offers to
+// drop them, although no class uses `log_` now (the request log, 2026-11-11).
+\Systopic\Db\Schema\Registry::retire('log_requests', 'log_iplocations');
 
 // ffmpeg/ffprobe lookup, including a copy the project keeps in var/bin.
 require_once __DIR__ . '/lib/ffmpeg.bin.php';

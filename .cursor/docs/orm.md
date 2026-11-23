@@ -157,6 +157,19 @@ Verbreitern einer Spalte.
 - *Lösung:* Die `DropColumn`-Aktion löscht zuerst jeden Fremdschlüssel auf
   der Spalte (eigene und eingehende), dann die Spalte.
 
+**Eine Tabelle ohne Klasse** bietet `db audit` zum Löschen an, wenn sie unter
+einem Präfix liegt, den eine Klasse benutzt. Unter jedem anderen Präfix gilt sie
+als Tabelle einer fremden Anwendung. Fällt also die **letzte** Klasse eines
+Präfixes weg, muss das Paket ihre Tabellen mit Namen abmelden, in seiner
+`autoload.php`: `Registry::retire('log_requests', 'log_iplocations')`.
+
+**Falle Modell gelöscht, Tabelle bleibt (2026-11-23, behoben in systopic/db):**
+- *Symptom:* Nach dem Entfernen von `Tables/Requests` bot `db audit` kein
+  `drop table log_requests` an. `db status` nannte die Tabelle „out of scope“.
+- *Ursache:* Es war die einzige Klasse mit `TABLE_PREFIX = 'log'`. Ohne sie
+  ist `log_` kein Präfix des Modells mehr.
+- *Lösung:* `Registry::retire()` (siehe oben), Test `tests/audit-retired.php`.
+
 ---
 
 ## 2 · Lesen: die Scope
