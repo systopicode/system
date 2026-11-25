@@ -111,6 +111,7 @@ Die Registrierung ist nicht verlinkt, die Seite ist aber erreichbar. Siehe
 |---|---|---|---|
 | 3.1 | Passwort vergessen | `auth/?view=resetPassword`, Mail mit Schlüssel | `auth/` |
 | 3.2 | Admin hilft | wie 2.1 oder 2.2 | `auth/` |
+| 3.3 | Passwort zu kurz für LIVE, z. B. aus einem DEV-Backup (`AuthConfig::mustReplace()`) | `auth/` (`doSignIn`) | mit Adresse: Mail wie 3.1; ohne: gleich `auth/setPassword` |
 
 Die Antwort von 3.1 ist für bekannte und unbekannte Adressen gleich, und jede
 Anfrage zählt gegen die IP.

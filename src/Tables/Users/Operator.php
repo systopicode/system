@@ -163,10 +163,11 @@ final class Operator
         if ($password !== $repeat) {
             return ["Passwords don't match."];
         }
-        // New passwords use the same minimum in every environment (auth.passwordLength).
-        // Existing password hashes and sign-in verification are deliberately unchanged.
-        $length = \Systopic\System\Auth\AuthConfig::passwordLength();
-        if (!preg_match('/^.{' . $length . ',}$/us', $password)) return ["Use at least $length characters."];
+        // The minimum depends on the stage (auth.passwordLength). A shorter password that
+        // is set already is found at the sign-in on LIVE (AuthConfig::mustReplace()).
+        if (!\Systopic\System\Auth\AuthConfig::longEnough($password)) {
+            return ['Use at least ' . \Systopic\System\Auth\AuthConfig::passwordLength() . ' characters.'];
+        }
         if (\Systopic\System\Auth\PasswordBlocklist::contains($password)) {
             return ['This password is too common or repetitive. Choose a different password or passphrase.'];
         }

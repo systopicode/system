@@ -21,6 +21,7 @@ final class AuthConfig
 {
     public const DEVICE_DAYS = 180;
 
+    /** Only without a definition: the default per stage is in config.schema.json. */
     public const PASSWORD_LENGTH = 15;
 
     /**
@@ -79,6 +80,22 @@ final class AuthConfig
     public static function passwordLength(): int
     {
         return max(6, (int) (self::block()['passwordLength'] ?? self::PASSWORD_LENGTH));
+    }
+
+    /** Characters, not bytes. What is not UTF-8 never is. */
+    public static function longEnough(#[\SensitiveParameter] string $password): bool
+    {
+        return preg_match('/^.{' . self::passwordLength() . ',}$/us', $password) === 1;
+    }
+
+    /**
+     * A password that is right, but must be replaced before it signs in: on
+     * LIVE a short one. DEV and STAGING allow shorter ones, and a backup from
+     * there brings them along - the hash does not show it, only the sign-in does.
+     */
+    public static function mustReplace(#[\SensitiveParameter] string $password): bool
+    {
+        return Config::current()?->instance->stage === 'LIVE' && !self::longEnough($password);
     }
 
     /** How long a screen lives after its last use - null: until revoked. */

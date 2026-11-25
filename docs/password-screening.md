@@ -1,6 +1,8 @@
 # Local screening of new passwords
 
-New passwords require at least 15 Unicode characters by default. A project can lower or raise this with `packages.system.auth.passwordLength` in `config/config.json` (at least 6, `AuthConfig::passwordLength()`). Below 15 the blocklist does not help, because it only holds passwords of 15 or more characters. No digit, uppercase or symbol composition rule is imposed. Existing sign-in verification is unchanged.
+New passwords require at least 15 Unicode characters, on DEV and STAGING 6 (`x-stages` in `config.schema.json`). A project can lower or raise this for every stage, LIVE included, with `packages.system.auth.passwordLength` in `config/config.json` (at least 6, `AuthConfig::passwordLength()`). Below 15 the blocklist does not help, because it only holds passwords of 15 or more characters. No digit, uppercase or symbol composition rule is imposed.
+
+On LIVE a password that is right but shorter than the minimum does not sign in (`AuthConfig::mustReplace()`, action `doSignIn`). Such passwords arrive with a backup from DEV or STAGING, and the hash does not show the length. An account with an address gets the reset mail. An active account without one goes straight to `auth/setPassword`, otherwise the first superuser of the setup would be locked out. An inactive one without an address needs a sign-in code. Passkeys, codes and signed-in devices are not affected.
 
 `Auth/PasswordBlocklist.php` rejects whole passwords found in the shipped SHA-256 list and values consisting entirely of a repeated pattern of one to six characters. It does not reject a passphrase merely because it contains a common word. Comparison for screening trims surrounding whitespace and lowercases ASCII; the actual password is not rewritten before hashing.
 

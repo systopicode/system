@@ -172,6 +172,35 @@ switch ($this->action) {
 			$this->refuse("We don't know this combination");
 			break;
 		}
+		if (\Systopic\System\Auth\AuthConfig::mustReplace((string) \http::posted('password', ''))) {
+			// Right, but too short for LIVE: no session, a new password first. By
+			// mail, so guessing a short one is not enough - without an address
+			// right here, or the first superuser of the setup is locked out.
+			\Systopic\System\Auth\SignInLog::write((string) $user->name, 'password too short, new one required', \Systopic\System\Auth\SignInLog::PASSWORD);
+			$byMail = filter_var(trim((string) $user->email), FILTER_VALIDATE_EMAIL) !== false;
+			if (!$byMail && !$user->isActive) {
+				$this->refuse('Your password is too short. Please ask a user administrator for a sign-in code.');
+				break;
+			}
+			if ($byMail && !\Systopic\System\Auth\Throttle::spend()) {
+				$this->refuse('Too many attempts. Please try again in 15 minutes.');
+				break;
+			}
+			UserOperator::newActivationKey($user);
+			if ($byMail && !$this->sendResetPassword($user)) {
+				$this->refuse('Your password is too short and has to be replaced, but the email could not be sent. Please try again later.');
+				break;
+			}
+			$this->scope->save($user);
+			if ($byMail) {
+				\message::confirm('Your password is too short and has to be replaced. A code to set a new one is on its way - please check your inbox');
+				$goTo('resetCode');
+			} else {
+				\message::confirm('Your password is too short and has to be replaced. Please choose a new one');
+				$goTo('setPassword', ['key' => (string) $user->activationKey]);
+			}
+			break;
+		}
 		$this->signIn($user, \Systopic\System\Auth\SignInLog::PASSWORD);
 		if ((string) \http::posted('passkey_supported', '') === '1' && \Systopic\System\Auth\Passkeys::offerSetup($user)) {
 			$auth->form = 'passkeySetup';
