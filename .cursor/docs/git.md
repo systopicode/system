@@ -13,7 +13,7 @@ für jeden Arbeitsplatz, denn alle sind gleich aufgebaut (Laragon,
 | `packages/cms` | öffentlich | `systopicode/cms` | Tags, Packagist `systopic/cms` |
 | `packages/relay` | öffentlich | `systopicode/relay` | Tags, Packagist `systopic/relay` |
 | `packages/signage` | öffentlich | `systopicode/signage` | noch keine, `dev-main` |
-| `projects/<projekt>` | **privat** | `systopicode/<projekt>` (`spaceticker.app`, `galerie-lattemann.de`, `signage.systopic.net`) | keine |
+| `projects/<projekt>` | **privat** | `systopicode/<projekt>` (`spaceticker.app`, `galerie-lattemann.de`) | keine |
 
 Pakete sind öffentlich, Projekte privat. Kundenbezogenes gehört deshalb nie
 in ein Paket (auch nicht in `.cursor/docs|plans/`, die bei `signage` im Repo
@@ -21,7 +21,8 @@ liegen), sondern ins Projekt oder in den Altstand (`projects.legacy/<name>/`).
 Neue Repos unter `systopicode` legt der Benutzer an — `ohjay666` darf dort
 keine anlegen (`gh repo create` → „cannot create a repository“, 2026-11-26). Kein Repo haben `packages/tools`
 (Entwicklerwerkzeug, `sync.php` kommt per Rollout), `packages/system-legacy`
-und die übrigen Projekte (noch nicht).
+und die übrigen Projekte (noch nicht). `signage.systopic.net` hat ein lokales
+Git ohne Remote (User 2026-11-26: Projekt reist per Sync) — nicht pushen.
 
 ## Pull und Push: immer alle Repos
 
