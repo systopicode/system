@@ -12,11 +12,12 @@ für jeden Arbeitsplatz, denn alle sind gleich aufgebaut (Laragon,
 | `packages/db` | öffentlich | `systopicode/db` | Tags, Packagist `systopic/db` |
 | `packages/cms` | öffentlich | `systopicode/cms` | Tags, Packagist `systopic/cms` |
 | `packages/relay` | öffentlich | `systopicode/relay` | Tags, Packagist `systopic/relay` |
-| `packages/signage` | **privat** (vorerst, enthält Kundenkonzept) | `systopicode/signage` | noch keine, `dev-main` |
+| `packages/signage` | öffentlich | `systopicode/signage` | noch keine, `dev-main` |
 | `projects/<projekt>` | **privat** | `systopicode/<projekt>` (`spaceticker.app`, `galerie-lattemann.de`, `signage.systopic.net`) | keine |
 
-Pakete sind öffentlich, Projekte privat. Ausnahme: `signage` bleibt privat,
-bis Konzept und Kundenbezug (`.cursor/plans/`, im Repo) getrennt sind.
+Pakete sind öffentlich, Projekte privat. Kundenbezogenes gehört deshalb nie
+in ein Paket (auch nicht in `.cursor/docs|plans/`, die bei `signage` im Repo
+liegen), sondern ins Projekt oder in den Altstand (`projects.legacy/<name>/`).
 Neue Repos unter `systopicode` legt der Benutzer an — `ohjay666` darf dort
 keine anlegen (`gh repo create` → „cannot create a repository“, 2026-11-26). Kein Repo haben `packages/tools`
 (Entwicklerwerkzeug, `sync.php` kommt per Rollout), `packages/system-legacy`
