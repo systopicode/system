@@ -35,11 +35,11 @@ try {
  const code = await boxes.nth(1).locator('.qrCodeBar').boundingBox();
  assert.ok(qr.width <= nested.width && qr.y >= code.y + code.height);
  assert.equal(await boxes.nth(1).locator('footer').evaluate(n => getComputedStyle(n).backgroundColor), await boxes.nth(1).locator('section').evaluate(n => getComputedStyle(n).backgroundColor));
- await boxes.nth(1).evaluate(n => n.querySelector('section').insertAdjacentHTML('beforeend', '<footer class="cmsDialogStatus"><span class="cmsSaveState" role="status">Saved</span></footer>'));
+ await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<span class="cmsSaveState is-mobile" role="status" data-state="saved">Saved</span>'));
  await page.waitForTimeout(100);
- const status = await boxes.nth(1).locator('.cmsSaveState').boundingBox();
+ const status = await page.locator('body > .cmsSaveState').boundingBox();
  assert.ok(status.x >= 0 && status.x + status.width <= 390 && status.height < 45);
- assert.equal(await boxes.nth(1).locator('.cmsSaveState').evaluate(n => getComputedStyle(n).position), 'fixed');
+ assert.equal(await page.locator('body > .cmsSaveState').evaluate(n => getComputedStyle(n).position), 'fixed');
  await boxes.nth(1).evaluate(n => n.remove());
  await boxes.first().getByRole('button',{name:'More',exact:true}).click();
  assert.equal(await page.locator('body > .cmsMobileActionMenu.is-open').getByRole('button',{name:'Download'}).isVisible(),true);

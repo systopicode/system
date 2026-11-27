@@ -95,7 +95,10 @@ class shellBinary {
 	 */
 	private static function searchPath(string $name, bool $isWindows): ?string {
 		$extensions = $isWindows ? ['.exe', '.bat', '.cmd', '.com'] : [''];
-		foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+		// GUI-started macOS web workers often omit Homebrew from PATH.
+        $directories = explode(PATH_SEPARATOR, (string) getenv('PATH'));
+        if (PHP_OS_FAMILY === 'Darwin') $directories = array_merge($directories, ['/opt/homebrew/bin', '/usr/local/bin']);
+		foreach (array_unique($directories) as $dir) {
 			$dir = rtrim(trim($dir, " \"'"), '/\\');
 			if ($dir === '') {
 				continue;

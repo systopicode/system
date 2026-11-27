@@ -253,9 +253,8 @@ final class Operator
      */
     public static function inheritingAcl(Model $node): array
     {
-        $parentAcl = self::aclIdOf(self::parentOf($node));
         $node->aclInherit = true;
-        $node->acl = $parentAcl === null ? null : Acl::withId($parentAcl);
+        $node->acl = self::parentOf($node)?->acl;
         return [$node];
     }
 

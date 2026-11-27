@@ -164,6 +164,7 @@
   --icon-rotate: url("../icons/tabler/rotate.svg");
   --icon-rotate-2: url("../icons/tabler/rotate-2.svg");
   --icon-rotate-clockwise-2: url("../icons/tabler/rotate-clockwise-2.svg");
+  --icon-rotate-rectangle: url("../icons/tabler/rotate-rectangle.svg");
   --icon-route: url("../icons/tabler/route.svg");
   --icon-search: url("../icons/tabler/search.svg");
   --icon-send: url("../icons/tabler/send.svg");
@@ -201,6 +202,7 @@
   --icon-vector: url("../icons/tabler/vector.svg");
   --icon-volume-off: url("../icons/tabler/volume-off.svg");
   --icon-x: url("../icons/tabler/x.svg");
+  --icon-zoom-scan: url("../icons/tabler/zoom-scan.svg");
   --icon-info-circle: var(--icon-info-circle-line-duotone);
 }
 .cmsIcon { --icon-mask: var(--icon-help-circle); --icon-primary: currentColor; --icon-secondary: currentColor; --icon-secondary-opacity: .7; display: inline-block; position: relative; flex: 0 0 auto; width: 1.25em; height: 1em; vertical-align: -.125em; font-style: normal; line-height: 1; text-indent: 0; }
@@ -392,6 +394,7 @@
 .cmsIcon-right-to-bracket { --icon-mask: var(--icon-login-2); }
 .cmsIcon-rotate { --icon-mask: var(--icon-rotate); }
 .cmsIcon-rotate-left { --icon-mask: var(--icon-rotate-2); }
+.cmsIcon-rotate-rectangle { --icon-mask: var(--icon-rotate-rectangle); }
 .cmsIcon-rotate-right { --icon-mask: var(--icon-rotate-clockwise-2); }
 .cmsIcon-route { --icon-mask: var(--icon-route); }
 .cmsIcon-scan-face { --icon-mask: var(--icon-user-scan); }
@@ -444,6 +447,7 @@
 .cmsIcon-wrench { --icon-mask: var(--icon-tool); }
 .cmsIcon-xmark { --icon-mask: var(--icon-x); }
 .cmsIcon-xmark-large { --icon-mask: var(--icon-x); }
+.cmsIcon-zoom-scan { --icon-mask: var(--icon-zoom-scan); }
 .cmsIcon.cmsIcon-duotone.cmsIcon-lock { --icon-mask: url("../icons/phosphor/lock-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/lock-secondary.svg"); }
 .cmsIcon.cmsIcon-duotone.cmsIcon-gear { --icon-mask: url("../icons/phosphor/gear-six-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/gear-six-secondary.svg"); }
 .cmsIcon.cmsIcon-duotone.cmsIcon-users { --icon-mask: url("../icons/phosphor/users-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/users-secondary.svg"); }

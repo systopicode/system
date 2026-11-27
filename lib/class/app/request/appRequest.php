@@ -115,9 +115,15 @@ class appRequest
 		// decoded: REQUEST_URI carries non-ASCII rewritepaths percent-encoded
 		// (/jp/%E8%A3%BD%E5%93%81/ for /jp/製品/), cms_rewritepaths stores them as they are
 		$this->parsePathString(str_replace(http::$root,'/',rawurldecode(http::getUrlInfo($this->inputUrl)->path)));
-		// For PUT requests the action is in the JSON body, not the URL
-		if ($this->action_value === '' && http::method() === 'PUT') {
-			$this->action_value = (string) (http::put('action') ?? '');
+		// A public POST form carries its action in a hidden field; PUT uses JSON.
+		// An explicit URL action keeps precedence over either request body.
+		if ($this->action_value === '') {
+			$action = match (http::method()) {
+				'PUT' => http::put('action'),
+				'POST' => http::post('action'),
+				default => null,
+			};
+			$this->action_value = is_string($action) ? $action : '';
 		}
 		return $this;
 	}

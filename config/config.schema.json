@@ -95,7 +95,12 @@
 						"type": "object",
 						"properties": {
 							"label": { "title": "Label", "type": "string", "x-entry-name": true },
-							"max_width": { "title": "Largest width", "description": "Pixels.", "type": "integer" }
+							"max_width": { "title": "Largest width", "description": "Pixels.", "type": "integer" },
+							"fps": { "title": "Frame rate", "description": "Frames per second.", "type": "integer", "minimum": 0 },
+							"crf": { "title": "Quality", "description": "Constant rate factor: lower values give higher quality and larger files.", "type": "integer", "minimum": 0, "maximum": 51 },
+							"maxrate": { "title": "Maximum bitrate", "description": "For example 2500k. Empty uses the encoder default.", "type": "string" },
+							"bufsize": { "title": "Bitrate buffer", "description": "For example 5000k. Empty uses the encoder default.", "type": "string" },
+							"level": { "title": "Compatibility level", "description": "For example 4.0. Empty uses the encoder default.", "type": "string" }
 						}
 					}
 				},

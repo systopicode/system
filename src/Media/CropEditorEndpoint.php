@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Systopic\System\Media;
 
 use Systopic\Db\Scope;
+use Systopic\Db\Schema\Schema;
+use Systopic\System\Tables\Medias\Model as MediaRow;
 use Systopic\System\Queries\MediaCrops\MediaCrops;
 
 /**
@@ -19,9 +21,10 @@ use Systopic\System\Queries\MediaCrops\MediaCrops;
  *   resetCrop       format=<ratio>|original          back to automatic
  *   savePois        pois=<json> [drop_crops=1]
  *
+ * Mutations require version=<token from cropState>; stale/missing versions return 409.
  * Every one answers with the medium as it is afterwards
  * (`CropEdits::state()`): the editor redraws from that, so what it shows is
- * what was stored. Refused (404, 422): `{error: "why"}` - the editor shows it.
+ * what was stored. Refused (404, 409, 422): `{error: "why"}` - the editor shows it.
  *
  * Who may edit which medium is the application's business - it checks that
  * before it asks, and hands in the medium's id and its scope:
@@ -53,6 +56,32 @@ final class CropEditorEndpoint
         if ($set === null) {
             return self::refused(404, 'There is no such picture.');
         }
+        if ($action === 'cropState') return ['status' => 200, 'body' => CropEdits::state($set)];
+        $version = $param('version');
+        if (!is_string($version) || $version === '') {
+            return self::refused(409, 'Reopen this image before applying changes. Its saved version is missing.');
+        }
+        // Provision above, outside the transaction: MySQL DDL commits implicitly.
+        // Lock the medium before reading the current crops so two editors cannot
+        // both validate the same version and then overwrite one another.
+        return $scope->connection->transactional(static function () use ($scope, $mediaId, $version, $action, $param): array {
+            $table = $scope->connection->platform()->quote(Schema::tableNameOf(MediaRow::class));
+            $found = $scope->connection->run('SELECT media_id FROM ' . $table . ' WHERE media_id = :id FOR UPDATE', ['id' => $mediaId])->fetchColumn();
+            if ($found === false) return self::refused(404, 'There is no such picture.');
+            // The caller may already hold an older ORM row from rendering its panel.
+            $currentScope = new Scope($scope->connection);
+            $current = MediaCrops::one($currentScope, $mediaId);
+            if ($current === null) return self::refused(404, 'There is no such picture.');
+            if (!hash_equals($current->version(), $version)) {
+                return self::refused(409, 'This image was changed elsewhere. Your changes have not been applied. Reopen the editor to use the saved version.');
+            }
+            return self::edit($action, $currentScope, $current, $param);
+        });
+    }
+
+    /** Apply a validated edit while the medium row is locked. */
+    private static function edit(string $action, Scope $scope, \Systopic\System\Queries\MediaCrops\CropSet $set, callable $param): array
+    {
         $edit = ['save' => [], 'remove' => [], 'clipped' => []];
         $box = CropEdits::boxFrom($param('ratio'), $param('ax'), $param('ay'), $param('scale'), $param('basis'));
         try {

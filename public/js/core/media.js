@@ -247,6 +247,9 @@
 			img.mediaAutoUrl = pick.url;
 			media.enqueue({element: img, url: pick.url, done: () => {
 				if (img.mediaAutoUrl === pick.url) {
+					// Replace the native master fallback only when its container crop is ready.
+					img.srcset = '';
+					img.sizes = '';
 					img.src = pick.url;
 				}
 			}});

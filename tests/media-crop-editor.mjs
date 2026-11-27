@@ -594,6 +594,7 @@ ok('crops and the master go to the server within what their basis allows');
 	f.request = (action, params) => { sent.push({action, params}); return {then() {}}; };
 	f.take(data);
 	assert.ok(f.fixed && f.mode === 'crops' && f.ratioName === 'shareImage' && f.work.ratio.name === '40:21', 'the formats tab: the format asked for, at its ratio');
+	assert.deepEqual(Array.from(f.ratioItems(),r=>r.name),['shareImage'],'Formats list contains only configured fixed formats');
 	f.pan(0, -40);
 	f.stash();
 	assert.ok(f.ratios[0].source === 'manual' && f.ratios[0].ay !== 0.5, 'its crop changed: set by hand, nothing else computed again');
@@ -608,4 +609,46 @@ ok('crops and the master go to the server within what their basis allows');
 	ok('fixed formats: each its own crop, applied as such, back to the computed one');
 }
 
+// UI-only Original choices do not add a declared crop or change the resolver.
+const originalSession = session(state(), 'master');
+originalSession.data.original.width = 1920;
+originalSession.data.original.height = 2470;
+const originalRatio = originalSession.originalRatio();
+const originalPosition = originalSession.positionOf(originalRatio);
+const declaredCount = originalSession.ratios.length;
+assert.equal(originalSession.snapRatio(originalPosition + 3 / 800, 800).name,'192:247','Master slider snaps to the exact original, even when it is not a declared format');
+assert.equal(originalSession.snapRatio(originalSession.positionOf(math.ratio('1:1')) + 3 / 800,800).name,'1:1','Declared formats have magnetic stops too');
+assert.equal(originalSession.snapRatio(.43,800),null,'Ratios between the stops stay free');
+assert.equal(originalSession.ratios.length,declaredCount,'Original is a UI choice, not an extra crop');
+originalSession.data.original.width = 6000;
+originalSession.data.original.height = 1000;
+assert.equal(originalSession.ends()[0].name,'6:1','A panorama remains reachable on the master slider');
+assert.equal(originalSession.positionOf(originalSession.originalRatio()),0);
+originalSession.mode = 'crops';
+assert.equal(originalSession.ends()[0].name,'2:1','Declared crops retain their existing range');
+assert.deepEqual(Array.from(originalSession.ratioItems(),r=>r.name),Array.from(originalSession.ratios,r=>r.name),'Crops list contains only declared ratios, without an Original reference');
+// Display spacing is invertible and never changes the crop's actual aspect ratio.
+originalSession.mode = 'master';
+originalSession.data.original.width = 1393;
+originalSession.data.original.height = 1438;
+const exactOriginalPosition = originalSession.positionOf(originalSession.originalRatio());
+originalSession.ratioStops = [{ratio:0,display:0},{ratio:.5,display:.5},{ratio:exactOriginalPosition,display:.58},{ratio:1,display:1}];
+assert.ok(near(originalSession.trackPosition(exactOriginalPosition),.58),'Thumb follows the separated Original button');
+for (const p of [0,.2,.5,exactOriginalPosition,.7,1]) assert.ok(near(originalSession.trackPosition(originalSession.trackPosition(p),true),p),'Dragging uses the inverse of the displayed spacing');
+const pointerPosition = originalSession.trackPosition(.58 + 3 / 800,true);
+assert.equal(originalSession.snapRatio(pointerPosition,800).name,'1393:1438','Magnetic stops follow their displayed positions and retain the exact source ratio');
+assert.equal(originalSession.ratioAt(exactOriginalPosition).name,'969:1000','Free ratio calculation keeps the original mathematical scale');
+ok('ratio stops, free positions and Original preserve exact ratios and declared crops');
+
 console.log('media crop editor: all checks passed');
+
+// Every mutating request carries the version shown by the current editor.
+let requestUrl;
+context.fetch = url => { requestUrl = url; return Promise.resolve({ok:true,json:()=>Promise.resolve({})}); };
+const versioned = new sys.cropEditor.Session({nodeId:169,url:'/file/'});
+versioned.data = {version:'saved-v2'};
+versioned.el = {classList:{add(){},remove(){}},setAttribute(){}};
+versioned.notify = versioned.status = () => {};
+await versioned.request('savePois',{pois:'[]'});
+assert.equal(new URL(requestUrl,'https://fixture.test').searchParams.get('version'),'saved-v2');
+ok('mutations send the saved version for optimistic concurrency checks');

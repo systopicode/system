@@ -38,8 +38,8 @@
  *            away from the fix point, in steps of 45 degrees. The cross can
  *            be put anywhere; it snaps to the frame's corners, the middles of
  *            its edges and its middle - shown as circles while it is dragged.
- *   turn     (master) a drag turns freely around the middle of the frame -
- *            that cross stays where it is. With two fingers: turn them.
+ *   turn     (master) a drag turns freely around the movable fix point.
+ *            It starts in the middle of the frame. With two fingers: turn them.
  *            Beside it the angle, with the way back to none; the 90 degree
  *            tool turns on to the next right angle, the turns that lose
  *            nothing.
@@ -94,6 +94,13 @@
 	const ARROWS = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'].map((fallback, step) => 'url("data:image/svg+xml,' + encodeURIComponent(
 		'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path transform="rotate(' + step * 45 + ' 16 16)" ' +
 		'd="M6 13.5h12v-5l9 7.5-9 7.5v-5H6z" fill="#000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>') + '") 16 16, ' + fallback + '-resize');
+	// Tabler's rotate outline with a white halo stays legible on light and dark pictures.
+	const TURN_CURSOR = 'url("data:image/svg+xml,' + encodeURIComponent(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-4 -4 32 32">' +
+		'<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+		'<path stroke="#fff" stroke-width="4" d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/>' +
+		'<path stroke="#000" stroke-width="2" d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></g></svg>') + '") 16 16, grab';
+
 	const SOURCE = {manual: 'set by hand', interpolated: 'computed between its neighbours', poi: 'computed from the points of interest', anchor: 'computed from the nearest crop', centered: 'automatic: centred'};
 
 	/** The frame keeps this much of the stage free around it. */
@@ -153,11 +160,11 @@
 		el.className = 'cropEditor';
 		el.innerHTML =
 			'<div class="ceSide">' +
-				'<div class="ceSlider"><div class="ceTrack"><span class="ceKnob"></span></div><ol class="ceGhosts" aria-hidden="true" hidden></ol><ol class="ceRatios"></ol></div>' +
+				'<div class="ceSlider"><div class="ceTrack"><span class="ceOriginalMark" hidden></span><span class="ceKnob"></span></div><div class="ceRatioScroll" tabindex="0" role="region" aria-label="Aspect ratio choices"><ol class="ceRatios"></ol></div></div>' +
 			'</div>' +
 			'<div class="ceStage">' +
 				'<img class="ceUnder" alt="" draggable="false">' +
-				'<div class="ceFrame"><img class="ceInner" alt="" draggable="false"></div>' +
+				'<div class="ceFrame"><img class="ceInner" alt="" draggable="false"><div class="cropGrid" hidden aria-hidden="true"></div></div>' +
 				'<div class="cePois"></div>' +
 				'<div class="cePoiBar" hidden>' +
 					'<button type="button" class="button" data-ce-poi="lighter" title="Less important" aria-label="Less important">' + ICON('minus') + '</button>' +
@@ -167,44 +174,53 @@
 				'</div>' +
 				'<div class="ceSnaps" hidden aria-hidden="true">' + '<span></span>'.repeat(9) + '</div>' +
 				'<button type="button" class="cePivot" hidden title="Fix point - drag to move it, click to put the tool away" aria-label="Fix point"></button>' +
-				'<button type="button" class="button ceMore" data-ce-more title="Tools" aria-label="Tools" aria-expanded="false">' + ICON('grip-lines') + '</button>' +
-				// The corner acts on what the stage shows: back to automatic, or keep a computed crop as it is.
-				'<div class="ceCorner">' +
-					'<button type="button" class="button" data-ce-auto title="Back to automatic" aria-label="Back to automatic" hidden>' + ICON('arrow-rotate-left') + '</button>' +
-					'<button type="button" class="button" data-ce-pin title="Keep this crop as it is: set by hand, its neighbours no longer move it" aria-label="Keep this crop as it is" hidden>' + ICON('pin') + '</button>' +
-				'</div>' +
 				'<p class="ceStatus" role="status"></p>' +
 			'</div>' +
 			'<div class="ceRight">' +
-				'<div class="ceTools" role="toolbar" aria-label="Image tools">' +
-					'<button type="button" class="button ceWide" data-ce-basis aria-label="Fit in: background may show" aria-pressed="false">' + BASIS + '</button>' +
-					'<button type="button" class="button" data-ce-tool="pan" title="Move the picture - the wheel zooms" aria-label="Move the picture" aria-pressed="true">' + ICON('hand-stop') + '</button>' +
-					'<button type="button" class="button" data-ce-tool="zoom" title="Zoom around a fix point - Shift: move the picture" aria-label="Zoom around a fix point" aria-pressed="false">' + ICON('resize') + '</button>' +
-					'<button type="button" class="button" data-ce-flip title="Mirror" aria-label="Mirror" aria-pressed="false">' + ICON('reflect-horizontal') + '</button>' +
-					'<button type="button" class="button" data-ce-turn title="Turn freely: drag around the middle - Shift: move the picture" aria-label="Turn freely" aria-pressed="false">' + ICON('rotate') + '</button>' +
-					'<button type="button" class="button" data-ce-quarter title="Turn to the next right angle - turns that lose nothing" aria-label="Turn to the next right angle">' + ICON('file-orientation') + '</button>' +
+				'<div class="ceTools" role="toolbar" aria-label="Image tools"><div class="ceToolList">' +
+					'<div class="ceToolGroup" role="group" aria-label="Framing and navigation">' +
+					'<button type="button" class="button" data-ce-basis aria-label="Fit in: background may show" aria-pressed="false">' + BASIS + '</button>' +
+					'<button type="button" class="button" data-ce-tool="pan" title="Move the picture - the wheel zooms" aria-label="Move the picture" aria-pressed="true">' + ICON('up-down-left-right') + '</button>' +
+					'<button type="button" class="button" data-ce-grid title="Show or hide the thirds grid" aria-label="Show grid" aria-pressed="false">' + ICON('table') + '</button>' +
+					'<button type="button" class="button" data-ce-checker title="Toggle light or dark checkerboard" aria-label="Dark checkerboard" aria-pressed="false">' + ICON('moon') + '</button>' +
 					(editor.pois ? '<button type="button" class="button" data-ce-tool="poi" title="Points of interest: what must stay in every crop" aria-label="Points of interest" aria-pressed="false">' + ICON('location-dot') + '</button>' : '') +
-					'<button type="button" class="button ceWide" data-ce-reset="geometry" title="Back to automatic: the whole picture, not turned, not mirrored">' + ICON('arrow-rotate-left') + '<span>Reset</span></button>' +
-					'<button type="button" class="button ceWide" data-ce-reset="crops" title="All crops back to automatic: computed again">' + ICON('arrow-rotate-left') + '<span>Reset all</span></button>' +
-					'<hr data-ce-look>' +
+					'</div>' +
+					'<div class="ceToolGroup" role="group" aria-label="Crop behaviour" data-ce-crop-actions>' +
+					'<button type="button" class="button" data-ce-pin title="Keep this crop fixed" aria-label="Keep crop fixed" aria-pressed="false">' + ICON('pin') + '</button>' +
+					'<button type="button" class="button" data-ce-reset="crops" aria-label="Reset all crops" title="All crops back to automatic: computed again">' + ICON('eraser') + '</button>' +
+					'</div>' +
+					'<div class="ceToolGroup" role="group" aria-label="Transform picture" data-ce-transform>' +
+					'<button type="button" class="button" data-ce-tool="zoom" title="Zoom around a fix point - Shift: move the picture" aria-label="Zoom around a fix point" aria-pressed="false">' + ICON('zoom-scan') + '</button>' +
+					'<button type="button" class="button" data-ce-flip title="Mirror" aria-label="Mirror" aria-pressed="false">' + ICON('reflect-horizontal') + '</button>' +
+					'<button type="button" class="button" data-ce-turn title="Turn freely: drag around the middle - Shift: move the picture" aria-label="Turn freely" aria-pressed="false">' + ICON('rotate-rectangle') + '</button>' +
+					'<button type="button" class="button" data-ce-quarter title="Turn to the next right angle - turns that lose nothing" aria-label="Turn to the next right angle">' + '<span aria-hidden="true">90°</span></button>' +
+					'<button type="button" class="button ceGroupReset" data-ce-reset="geometry" aria-label="Reset geometry" title="Back to automatic: the whole picture, not turned, not mirrored">' + ICON('eraser') + '</button>' +
+					'</div>' +
+					'<div class="ceToolGroup" role="group" aria-label="Colour adjustments" data-ce-look>' +
 					'<button type="button" class="button" data-ce-level="b" title="Brightness" aria-label="Brightness">' + ICON('sun') + '</button>' +
 					'<button type="button" class="button" data-ce-level="c" title="Contrast" aria-label="Contrast">' + ICON('contrast') + '</button>' +
 					'<button type="button" class="button" data-ce-level="s" title="Saturation" aria-label="Saturation">' + ICON('droplet-half-2') + '</button>' +
-					'<button type="button" class="button ceWide" data-ce-reset="look" title="Brightness, contrast and saturation unchanged">' + ICON('arrow-rotate-left') + '<span>Reset</span></button>' +
-					'<div class="ceLevel" hidden><output>0</output><input type="range" min="0" max="200" value="100" aria-label="Value">' +
-						'<button type="button" class="button" data-ce-level-reset title="Back to unchanged" aria-label="Back to unchanged">' + ICON('arrow-rotate-left') + '</button></div>' +
+					'<button type="button" class="button" data-ce-reset="look" aria-label="Reset colour adjustments" title="Brightness, contrast and saturation unchanged">' + ICON('eraser') + '</button>' +
+					'</div>' +
 				'</div>' +
+				'<div class="ceLevel" hidden><output>0</output><input type="range" min="0" max="200" value="100" aria-label="Value">' +
+					'<button type="button" class="button icononly transparent" data-ce-level-reset title="Back to unchanged" aria-label="Back to unchanged">' + ICON('eraser') + '</button></div></div>' +
 				// For everything of the mode that is not applied yet.
 				'<div class="ceCommit">' +
 					'<button type="button" class="button" data-ce-cancel title="Discard all changes not applied yet" hidden>Discard</button>' +
 					'<button type="button" class="button submit" data-ce-save title="Apply all changes" hidden>Apply</button>' +
 				'</div>' +
 			'</div>';
+		const checkerDark = editor.checkerDark ?? document.documentElement.dataset.mode === 'dark';
+		el.classList.toggle('is-dark-checker', checkerDark);
+		el.querySelector('[data-ce-checker]').classList.toggle('selected', checkerDark);
+		el.querySelector('[data-ce-checker]').setAttribute('aria-pressed', String(checkerDark));
 		// The modes are tabs of the window's header, each an address (the panel writes them).
 		el.classList.add('is-headed');
 		stage.classList.add('cropEditing');
 		stage.append(el);
 		this.stageEl = el.querySelector('.ceStage');
+		this.stageEl.style.setProperty('--ceTurnCursor', TURN_CURSOR);
 		this.frameEl = el.querySelector('.ceFrame');
 		this.under = el.querySelector('.ceUnder');
 		this.inner = el.querySelector('.ceInner');
@@ -245,8 +261,11 @@
 
 	Session.prototype.request = function (action, params) {
 		const query = new URLSearchParams(Object.assign({target_id: this.options.nodeId}, params || {}));
+		if (action !== 'cropState' && this.data?.version) query.set('version', this.data.version);
 		this.busy = true;
 		this.el.classList.add('is-busy');
+        this.el.setAttribute('aria-busy', 'true');
+        if (this.work) this.renderSide();
 		this.notify(null);
 		let reason = null;
 		return fetch(this.options.url + action + '?' + query.toString(), {credentials: 'same-origin'})
@@ -267,6 +286,8 @@
 			.then(data => {
 				this.busy = false;
 				this.el.classList.remove('is-busy');
+                this.el.setAttribute('aria-busy', 'false');
+                if (this.work) this.renderSide();
 				if (!data) {
 					this.notify(reason || 'That did not work. Please try again.', 'error');
 					this.status('Not applied.', true);
@@ -394,6 +415,7 @@
 
 	/** Starts editing the current mode's subject from the server's state. */
 	Session.prototype.load = function () {
+		this.status(null);
 		const data = this.data;
 		if (this.mode === 'master') {
 			const m = data.master;
@@ -431,7 +453,9 @@
 				this.unguard();
 				return;
 			}
-			const out = event.target.closest && event.target.closest('a[href], [data-box-close], [data-lightbox-close]');
+			const out = event.type === 'cms:beforeclose'
+				? (event.target.contains(this.el) ? event.target : null)
+				: event.target.closest && event.target.closest('a[href], [data-box-close], [data-lightbox-close]');
 			if (!out || this.el.contains(out) || !this.dirty()) {
 				return;
 			}
@@ -451,13 +475,22 @@
 		};
 		// Shift is the hand while a tool is in use: the pointer shows it.
 		this.onKey = event => {
+            if (event.type === 'keydown' && event.key === 'Escape' && !this.el.querySelector('.ceLevel').hidden) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const opener = this.el.querySelector('[data-ce-level].selected');
+                this.closeTools();
+                opener?.focus({preventScroll:true});
+                return;
+            }
 			if (event.key === 'Shift' || event.type === 'blur') {
 				this.el.classList.toggle('is-hand', event.type === 'keydown');
 			}
 		};
 		document.addEventListener('click', this.onLeave, true);
+		document.addEventListener('cms:beforeclose', this.onLeave, true);
 		window.addEventListener('beforeunload', this.onUnload);
-		window.addEventListener('keydown', this.onKey);
+		window.addEventListener('keydown', this.onKey, true);
 		window.addEventListener('keyup', this.onKey);
 		window.addEventListener('blur', this.onKey);
 	};
@@ -468,8 +501,9 @@
 		}
 		this.guarding = false;
 		document.removeEventListener('click', this.onLeave, true);
+		document.removeEventListener('cms:beforeclose', this.onLeave, true);
 		window.removeEventListener('beforeunload', this.onUnload);
-		window.removeEventListener('keydown', this.onKey);
+		window.removeEventListener('keydown', this.onKey, true);
 		window.removeEventListener('keyup', this.onKey);
 		window.removeEventListener('blur', this.onKey);
 	};
@@ -547,16 +581,16 @@
 	 * What is on the stage: the frame, and the picture under it.
 	 * k is screen pixels per pixel of the picture shown.
 	 */
-	Session.prototype.layout = function () {
+	Session.prototype.layout = function (work = this.work) {
 		const {w: sw, h: sh} = this.stageSize();
-		const r = this.math.value(this.work.ratio);
+		const r = this.math.value(work.ratio);
 		const room = 1 - 2 * editor.margin;
 		const fw = Math.max(1, Math.min(sw * room, sh * room * r));
 		const fh = fw / r;
 		const frame = {x: (sw - fw) / 2, y: (sh - fh) / 2, w: fw, h: fh};
 		const centre = {x: sw / 2, y: sh / 2};
 		if (this.mode === 'master') {
-			const g = this.masterOf(this.work);
+			const g = this.masterOf(work);
 			const k = fw / g.frameWidth;
 			// The picture's middle, seen from the point of it that sits in the frame's middle.
 			let vx = g.originalWidth / 2 - g.centreX;
@@ -572,7 +606,7 @@
 					angle: g.angle, flip: g.flip}};
 		}
 		const m = this.data.master;
-		const rect = this.math.rect(this.work, m.width, m.height);
+		const rect = this.math.rect(work, m.width, m.height);
 		const k = fw / (rect.w * m.width);
 		return {frame: frame, k: k, refW: m.width, refH: m.height, tilted: false, frameW: rect.w, frameH: rect.h,
 			image: {w: m.width * k, h: m.height * k, cx: frame.x + (0.5 - rect.x) * m.width * k, cy: frame.y + (0.5 - rect.y) * m.height * k, angle: 0, flip: false}};
@@ -599,8 +633,8 @@
 			return;
 		}
 		const view = this.view = this.layout();
-		// Turning goes around the middle of the frame, wherever the stage puts it; zooming around where the cross was put.
-		if ((this.tool === 'zoom' && !this.pivot) || this.tool === 'turn') {
+		// Both gesture tools start at the frame centre, then keep the point where it was put.
+		if ((this.tool === 'zoom' || this.tool === 'turn') && !this.pivot) {
 			this.pivot = {x: view.frame.x + view.frame.w / 2, y: view.frame.y + view.frame.h / 2};
 		}
 		if (typeof window.requestAnimationFrame !== 'function') {
@@ -681,7 +715,7 @@
 	 * A change like any other: applied with the others.
 	 */
 	Session.prototype.pinnable = function () {
-		if (this.mode !== 'crops' || this.work === null || this.sliding || this.changed() || this.pending.has(this.ratioName)) {
+		if (this.mode !== 'crops' || this.work === null || this.sliding || this.changed() || (this.pending.has(this.ratioName) && !this.pending.get(this.ratioName).auto)) {
 			return false;
 		}
 		const shown = this.ratios.find(r => r.name === this.ratioName);
@@ -710,10 +744,15 @@
 		const el = this.el;
 		const master = this.mode === 'master';
 		const dirty = this.dirty();
+		el.querySelector('.ceTrack').title = master ? 'Drag for a free aspect ratio; snaps to the listed ratios' : this.fixed ? 'Choose a fixed image format' : 'Choose an aspect ratio';
+		const masterRatioLabel = master ? this.math.ratioLabel(this.work.ratio) : '';
+		this.statusEl().title = master && masterRatioLabel !== this.work.ratio.name ? 'Exact aspect ratio: ' + this.work.ratio.name : '';
+        el.querySelectorAll('.ceTools button,.ceLevel input').forEach(control => { control.disabled = this.busy; });
 		el.dataset.mode = this.mode;
 		el.toggleAttribute('data-fixed', !!this.fixed);
 		// What cannot be used is not shown.
-		el.querySelectorAll('[data-ce-level],[data-ce-turn],[data-ce-quarter],[data-ce-flip],[data-ce-look],[data-ce-reset="geometry"],[data-ce-reset="look"]').forEach(b => { b.hidden = !master; });
+		el.querySelectorAll('[data-ce-level],[data-ce-turn],[data-ce-quarter],[data-ce-flip],[data-ce-transform],[data-ce-look],[data-ce-reset="geometry"],[data-ce-reset="look"]').forEach(b => { b.hidden = !master; });
+		el.querySelector('[data-ce-crop-actions]').hidden = master;
 		const resetCrops = el.querySelector('[data-ce-reset="crops"]');
 		resetCrops.hidden = master;
 		resetCrops.disabled = master || this.busy || !!this.sliding || !this.anyCrop();
@@ -744,73 +783,91 @@
 				: 'Fill in: the edge of the picture stays outside, scale 1 fills the frame - click for fit in';
 			basis.setAttribute('aria-pressed', String(fit));
 		}
-		// Apply and discard: for all that waits, shown only when something does.
+		// Stable action slots: enabled when this mode has changes to apply or discard.
 		const save = el.querySelector('[data-ce-save]');
 		const cancel = el.querySelector('[data-ce-cancel]');
 		const waiting = this.waiting();
-		save.hidden = cancel.hidden = !dirty;
+		save.hidden = cancel.hidden = false;
 		save.textContent = master || waiting < 2 ? 'Apply' : 'Apply (' + waiting + ')';
+		save.classList.toggle('loading', this.busy);
+		save.setAttribute('aria-busy', String(this.busy));
 		save.title = master ? 'Apply the changes of the master' : (waiting === 1 ? 'Apply the changed crop' : 'Apply the ' + waiting + ' changed crops');
-		save.disabled = cancel.disabled = this.busy || !!this.sliding;
+		save.disabled = cancel.disabled = !dirty || this.busy || !!this.sliding;
 
-		// The slider: every declared ratio at its place, in one line; they overlap, the middle (1:1) lies
-		// furthest back, the ends always in front. Hovered or chosen comes to the front (CSS).
+		// One clickable row per choice: label and preview share the same control.
+		const choices = this.ratioItems();
 		const list = el.querySelector('.ceRatios');
 		if (list.dataset.for !== this.data.version + this.mode + this.revision) {
 			list.dataset.for = this.data.version + this.mode + this.revision;
-			const square = this.ratios.find(r => r.name === '1:1');
-			const middle = square ? square.position : 0.5;
-			list.innerHTML = this.ratios.map(r => {
+			list.innerHTML = choices.map(r => {
 				const box = r.w >= r.h ? [1, r.h / r.w] : [r.w / r.h, 1];
-				const name = this.fixed ? r.label || r.name : r.name;
-				const title = this.fixed ? name + ' (' + r.width + ' x ' + r.height + ') - ' + this.sourceOf(r) : r.name + (master ? '' : ' - ' + this.sourceOf(r));
-				return '<li style="--p:' + r.position.toFixed(5) + ';z-index:' + (1 + Math.round(Math.abs(r.position - middle) * 100)) + '"><span class="ceRatioName" aria-hidden="true">' + esc(name) + '</span>' +
-					'<button type="button" data-ce-ratio="' + esc(r.name) + '" title="' + esc(title) + '" aria-label="' + esc(name) + '"' +
-					(!master && r.source === 'manual' ? ' class="is-manual"' : '') + '><span style="width:' + (box[0] * 1.05).toFixed(3) + 'rem;height:' + (box[1] * 1.05).toFixed(3) + 'rem"></span></button></li>';
+				const name = r.isOriginal ? this.math.ratioLabel(r.ratio) : this.fixed ? r.label || r.name : r.name;
+				const title = r.isOriginal ? 'Original: ' + r.ratio.name + ' (' + this.data.original.width + ' × ' + this.data.original.height + ' px)' : this.fixed ? name + ' (' + r.width + ' × ' + r.height + ') — ' + this.sourceOf(r) : r.name + (master ? '' : ' — ' + this.sourceOf(r));
+				const z = r.isOriginal ? 150 : 1 + Math.round(Math.abs(r.position - .5) * 100);
+				return '<li' + (r.isOriginal ? ' class="is-original"' : '') + ' style="--p:' + r.position.toFixed(5) + ';z-index:' + z + '">' +
+					'<button type="button" data-ce-ratio="' + esc(r.name) + '"' + (r.isOriginal ? ' data-ce-original' : '') + ' title="' + esc(title) + '" aria-label="' + esc(r.isOriginal ? 'Original aspect ratio' : name) + '" class="button transparent' + (!master && r.source === 'manual' ? ' is-manual' : '') + '">' +
+					'<span class="ceRatioName">' + esc(name) + '</span><span class="ceRatioBox" aria-hidden="true" style="width:' + (box[0] * 1.05).toFixed(3) + 'rem;height:' + (box[1] * 1.05).toFixed(3) + 'rem"></span></button></li>';
 			}).join('');
-			// Fixed formats: the declared ratios greyed behind them, to see where they lie - not to be picked.
-			const ghosts = el.querySelector('.ceGhosts');
-			ghosts.hidden = !this.fixed;
-			ghosts.innerHTML = !this.fixed ? '' : this.data.ratios.map(r => {
-				const box = r.w >= r.h ? [1, r.h / r.w] : [r.w / r.h, 1];
-				return '<li style="--p:' + r.position.toFixed(5) + '"><span class="ceRatioName">' + esc(r.name) + '</span><span class="ceGhostBox"><span style="width:' + (box[0] * 1.05).toFixed(3) + 'rem;height:' + (box[1] * 1.05).toFixed(3) + 'rem"></span></span></li>';
-			}).join('');
+
 		}
-		// Names that would cover each other: the one further in front is written, the other only on hover.
-		// The list's length comes from the ResizeObserver - measured again only when it changed.
-		const length = this.listLength || Math.max(list.clientHeight, list.clientWidth);
-		if (length && list.dataset.laid !== list.dataset.for + length) {
-			list.dataset.laid = list.dataset.for + length;
-			const items = Array.from(list.querySelectorAll('li'));
-			const written = [];
-			items.map((li, index) => ({li: li, at: this.ratios[index].position * length, z: Number(li.style.zIndex)}))
-				.sort((a, b) => b.z - a.z)
-				.forEach(item => {
-					const name = item.li.firstChild;
-					const room = list.clientHeight >= list.clientWidth ? name.offsetHeight : name.offsetWidth + 6;
-					const free = written.every(at => Math.abs(at - item.at) >= room);
-					item.li.classList.toggle('is-quiet', !free);
-					if (free) {
-						written.push(item.at);
-					}
-				});
+		// Keep nearby choices separately clickable; the underlying ratios stay exact.
+        const horizontal = window.matchMedia('(max-width: 720px)').matches;
+        const rows = Array.from(list.children);
+        const scroller = el.querySelector('.ceRatioScroll');
+        if (horizontal) {
+            const width = Math.max(scroller.clientWidth - 80, rows.reduce((sum, row) => sum + row.offsetWidth + 20, 0));
+            list.style.width = width + 'px';
+        } else list.style.removeProperty('width');
+        const length = horizontal ? list.clientWidth : list.clientHeight;
+		if (!length) this.ratioStops = null;
+		const layoutKey = list.dataset.for + ':' + horizontal + ':' + length + ':' + rows.map(row => horizontal ? row.offsetWidth : row.offsetHeight).join(',');
+		if (length && list.dataset.laid !== layoutKey) {
+			list.dataset.laid = layoutKey;
+			const placed = rows.map((li, index) => ({li, at: choices[index].position * length, half: (horizontal ? li.offsetWidth : li.offsetHeight) / 2}));
+			for (let i = 1; i < placed.length; i++) {
+				placed[i].at = Math.max(placed[i].at, placed[i - 1].at + placed[i - 1].half + placed[i].half + 4);
+			}
+			if (placed.length) placed[placed.length - 1].at = Math.min(length, placed[placed.length - 1].at);
+			for (let i = placed.length - 2; i >= 0; i--) {
+				placed[i].at = Math.min(placed[i].at, placed[i + 1].at - placed[i + 1].half - placed[i].half - 4);
+			}
+			placed.forEach(row => row.li.style.setProperty('--label-position', row.at + 'px'));
+			this.ratioStops = placed.map((row, index) => ({ratio: choices[index].position, display: row.at / length}))
+				.filter((stop, index, stops) => !stops.slice(0, index).some(previous => previous.ratio === stop.ratio));
 		}
 		const shown = this.sliding ? this.nearest(this.sliding.position) : null;
-		const current = shown ? shown.ratio : (master ? this.work.ratio : this.ratios.find(r => r.name === this.ratioName).ratio);
-		list.querySelectorAll('[data-ce-ratio]').forEach(b => {
-			b.classList.toggle('selected', b.dataset.ceRatio === current.name);
-			b.parentNode.classList.toggle('is-selected', b.dataset.ceRatio === current.name);
+		const current = shown ? shown.ratio : master ? this.work.ratio : this.ratios.find(r => r.name === this.ratioName).ratio;
+		const currentName = this.fixed ? shown ? shown.name : this.ratioName : current.name;
+		const currentChoice = this.fixed ? choices.find(r => r.name === currentName) : choices.find(r => this.math.compare(r.ratio, current) === 0);
+		const selectedName = currentChoice ? currentChoice.name : currentName;
+		list.querySelectorAll('[data-ce-ratio]').forEach(button => {
+			const selected = button.dataset.ceRatio === selectedName;
+			button.classList.toggle('selected', selected);
+			button.parentNode.classList.toggle('is-selected', selected);
+			button.setAttribute('aria-pressed', String(selected));
+			button.disabled = this.busy;
 		});
-		el.querySelector('.ceKnob').style.setProperty('--p', (this.sliding ? this.sliding.position : this.positionOf(current)).toFixed(5));
+		const trackPosition = this.sliding ? this.sliding.position : master ? this.positionOf(current) : this.ratios.find(r => r.name === this.ratioName).position;
+		const displayPosition = this.trackPosition(trackPosition);
+		el.querySelector('.ceKnob').style.setProperty('--p', displayPosition.toFixed(5));
+		// The fixed slider and the scrolling choices share a position. Follow every
+		// drag/glide update; manual scrolling stays put until the ratio changes.
+		const follow = layoutKey + ':' + displayPosition.toFixed(5);
+		if (horizontal && list.dataset.scrolledTo !== follow) {
+			scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * displayPosition;
+			list.dataset.scrolledTo = follow;
+		}
+		const originalMark = el.querySelector('.ceOriginalMark');
+		originalMark.hidden = !master;
+		originalMark.style.setProperty('--p', this.trackPosition(this.positionOf(this.originalRatio())).toFixed(5));
 
-		// The corner of the stage: back to automatic - or, for a computed crop, keep it.
-		const auto = el.querySelector('[data-ce-auto]');
-		const pin = el.querySelector('[data-ce-pin]');
 		const picked = master ? null : this.ratios.find(r => r.name === this.ratioName);
-		auto.hidden = master || !!this.sliding || (picked.source !== 'manual' && !this.changed());
-		auto.title = auto.ariaLabel = 'Crop back to automatic: computed again';
-		pin.hidden = !this.pinnable();
-		auto.disabled = pin.disabled = this.busy;
+		const pin = el.querySelector('[data-ce-pin]');
+		const pinned = !master && (picked.source === 'manual' || this.changed());
+		pin.classList.toggle('selected', pinned);
+		pin.setAttribute('aria-pressed', String(pinned));
+		pin.title = pinned ? 'Make this crop automatic again' : 'Keep this crop fixed when neighbouring crops change';
+		pin.disabled = master || this.busy || !!this.sliding || (!pinned && !this.pinnable());
 
 		if (this.sliding && !master) {
 			this.statusEl().textContent = this.fixed ? this.sliding.between : 'Between ' + this.sliding.between + ' - let go: ' + current.name;
@@ -824,8 +881,8 @@
 			const others = master ? 0 : Array.from(this.pending.keys()).filter(name => name !== this.ratioName).length;
 			const open = master ? '' : (others ? ' - ' + others + (others === 1 ? ' other crop' : ' other crops') + ' not applied yet' : '');
 			const name = this.fixed ? (shown.label || shown.name) + ' ' + shown.width + ' x ' + shown.height : this.ratioName;
-			this.statusEl().textContent = this.tool ? (master ? 'Master ' + this.work.ratio.name + turned : name) + hint : master
-				? 'Master ' + this.work.ratio.name + turned + ' - ' + (this.work.auto && !dirty ? 'the whole picture' : 'cropped') + (dirty ? ' - not applied yet' : '')
+			this.statusEl().textContent = this.tool ? (master ? 'Master ' + masterRatioLabel + turned : name) + hint : master
+				? 'Master ' + masterRatioLabel + turned + ' - ' + (this.work.auto && !dirty ? 'the whole picture' : 'cropped') + (dirty ? ' - not applied yet' : '')
 				: name + ' - ' + (this.changed() || this.pending.has(this.ratioName) ? 'not applied yet' : this.sourceOf(shown)) + open
 					+ (this.fixed ? this.enlarged(shown) : ' (master ' + m.width + ' x ' + m.height + ')');
 		}
@@ -888,13 +945,13 @@
 		el.textContent = text;
 		el.classList.toggle('is-error', !!isError);
 		clearTimeout(this.messageTimer);
-		this.messageTimer = setTimeout(() => {
+		this.messageTimer = text ? setTimeout(() => {
 			this.message = null;
 			el.classList.remove('is-error');
 			if (this.work) {
 				this.renderSide();
 			}
-		}, 6000);
+		}, 6000) : null;
 	};
 
 	/** Where a ratio sits on the slider: 0 the widest declared one, 1 the narrowest. */
@@ -903,10 +960,61 @@
 		return Math.min(1, Math.max(0, 1 - this.math.position(ratio, last, first)));
 	};
 
-	/** The widest and the narrowest declared ratio: the ends of the slider, in every mode. */
+	/** The visual rail follows its separated buttons; the underlying ratios stay exact.
+	 * The inverse maps pointer positions through the same intervals, so dragging stays continuous. */
+	Session.prototype.trackPosition = function (position, inverse) {
+		const stops = this.ratioStops;
+		if (!stops || stops.length < 2) return position;
+		const from = inverse ? 'display' : 'ratio';
+		const to = inverse ? 'ratio' : 'display';
+		if (position <= stops[0][from]) return stops[0][to];
+		for (let i = 1; i < stops.length; i++) {
+			if (position <= stops[i][from]) {
+				const a = stops[i - 1], b = stops[i];
+				return a[to] + (b[to] - a[to]) * (position - a[from]) / (b[from] - a[from]);
+			}
+		}
+		return stops[stops.length - 1][to];
+	};
+
+	/** Each mode lists only its own choices. The master also offers the source ratio. */
+	Session.prototype.ratioItems = function () {
+		const original = this.originalRatio();
+		const items = this.ratios.map(r => Object.assign({}, r, {position: this.mode === 'master' ? this.positionOf(r.ratio) : r.position}));
+		if (this.mode !== 'master') return items.sort((a,b) => a.position - b.position);
+		const matching = items.find(r => this.math.compare(r.ratio, original) === 0);
+		if (matching) matching.isOriginal = true;
+		else items.push({name: '__original', ratio: original, w: original.w, h: original.h, position: this.positionOf(original), isOriginal: true});
+		return items.sort((a,b) => a.position - b.position);
+	};
+
+	/** Original source ratio: an additional choice only in the master editor. */
+	Session.prototype.originalRatio = function () {
+		return this.math.ratio(this.data.original.width, this.data.original.height);
+	};
+
+	/** The master can always reach its original, including panoramas beyond declared ratios. */
 	Session.prototype.ends = function () {
 		const declared = this.data.ratios;
-		return [this.math.ratio(declared[0].w, declared[0].h), this.math.ratio(declared[declared.length - 1].w, declared[declared.length - 1].h)];
+		let widest = this.math.ratio(declared[0].w, declared[0].h);
+		let narrowest = this.math.ratio(declared[declared.length - 1].w, declared[declared.length - 1].h);
+		if (this.mode === 'master') {
+			const original = this.originalRatio();
+			if (this.math.compare(original, widest) > 0) widest = original;
+			if (this.math.compare(original, narrowest) < 0) narrowest = original;
+		}
+		return [widest, narrowest];
+	};
+
+	/** Small magnetic stops; absolute pointer positions can always leave them again. */
+	Session.prototype.snapRatio = function (position, length) {
+		const ratios = this.ratios.map(r => r.ratio).concat(this.originalRatio());
+		let best = null;
+		for (const ratio of ratios) {
+			const distance = Math.abs(this.trackPosition(this.positionOf(ratio)) - this.trackPosition(position)) * length;
+			if (distance <= editor.snap && (!best || distance < best.distance)) best = {ratio, distance};
+		}
+		return best && best.ratio;
 	};
 
 	/** The ratio at a place on the slider - for the master, whose ratio is free. */
@@ -919,7 +1027,7 @@
 
 	/** The declared ratio nearest to a place on the slider. */
 	Session.prototype.nearest = function (position) {
-		return this.ratios.reduce((best, r) => Math.abs(r.position - position) < Math.abs(best.position - position) ? r : best);
+		return this.ratios.reduce((best, r) => Math.abs(this.trackPosition(r.position) - this.trackPosition(position)) < Math.abs(this.trackPosition(best.position) - this.trackPosition(position)) ? r : best);
 	};
 
 	/**
@@ -1026,11 +1134,41 @@
 		return Object.assign({}, work, {ax: this.math.alignOf(cx, w, work.ax, work.basis), ay: this.math.alignOf(cy, h, work.ay, work.basis)});
 	};
 
-	/** Moves the picture by screen pixels - the frame's middle moves the other way in the picture. */
+	/** In fit mode, image edges and thirds meet the frame and its visible grid.
+	 * The small plateau is the same as in the on-page crop editor. */
+	Session.prototype.snapFit = function (work) {
+		const v = this.layout(work), i = v.image, f = v.frame;
+		const angle = i.angle * Math.PI / 180;
+		const w = Math.abs(Math.cos(angle)) * i.w + Math.abs(Math.sin(angle)) * i.h;
+		const h = Math.abs(Math.sin(angle)) * i.w + Math.abs(Math.cos(angle)) * i.h;
+		const grid = !this.el.querySelector('.cropGrid').hidden;
+		const targets = grid ? [0, 1 / 3, 2 / 3, 1] : [0, 1];
+		const features = grid ? [0, 1 / 3, .5, 2 / 3, 1] : [0, 1];
+		const shift = (start, size, edge, length) => {
+			let nearest = Infinity;
+			for (const t of targets) for (const u of features) {
+				const d = start + size * u - edge - length * t;
+				if (Math.abs(d) < Math.abs(nearest)) nearest = d;
+			}
+			const distance = Math.abs(nearest);
+			const magnetic = distance <= 8 ? 0 : distance < 22 ? Math.sign(nearest) * (distance - 8) * 22 / 14 : nearest;
+			return magnetic - nearest;
+		};
+		const dx = shift(i.cx - w / 2, w, f.x, f.w);
+		const dy = shift(i.cy - h / 2, h, f.y, f.h);
+		const [cx, cy] = this.centreOf(work);
+		return this.centredAt(work, cx - dx / (v.k * v.refW), cy - dy / (v.k * v.refH));
+	};
+
+	/** The raw gesture continues past a snapped edge, so small pointer steps can leave it. */
 	Session.prototype.pan = function (dx, dy) {
-		const v = this.view;
-		const [cx, cy] = this.centreOf(this.work);
-		this.move(this.centredAt(Object.assign({}, this.work, {auto: false}), cx - dx / (v.k * v.refW), cy - dy / (v.k * v.refH)));
+		const snap = this.work.basis === 'fit' && this.pointers.size === 1;
+		const work = snap ? this.panRaw || this.work : this.work;
+		const v = this.layout(work);
+		const [cx, cy] = this.centreOf(work);
+		const next = this.centredAt(Object.assign({}, work, {auto: false}), cx - dx / (v.k * v.refW), cy - dy / (v.k * v.refH));
+		this.panRaw = snap ? next : null;
+		this.move(snap ? this.snapFit(next) : next);
 	};
 
 	/**
@@ -1075,20 +1213,21 @@
 	Session.prototype.turn = function (angle, flip, pivot) {
 		const work = this.work;
 		const o = this.data.original;
-		if (work.auto) {
+		const view = this.view = this.layout();
+		const offCentre = pivot && Math.hypot(pivot.x - view.frame.x - view.frame.w / 2, pivot.y - view.frame.y - view.frame.h / 2) > .01;
+		if (work.auto && !offCentre) {
 			// Nothing cropped yet: the frame of the largest area inside the turned picture, its ratio following the angle.
 			const largest = this.math.largest(o.width, o.height, angle, flip);
 			this.work = Object.assign({}, work, {ratio: largest.crop.ratio, ax: 0.5, ay: 0.5, scale: 1, basis: 'fill', angle: angle, flip: flip});
 			this.render();
 			return;
 		}
-		const view = this.view = this.layout();
 		const before = view.g;
 		// The fix point in the master's pixels, and the place of the original that lies there.
 		const mx = pivot ? (pivot.x - view.frame.x) / view.k : before.frameWidth / 2;
 		const my = pivot ? (pivot.y - view.frame.y) / view.k : before.frameHeight / 2;
 		const held = before.toOriginal(mx, my);
-		const next = Object.assign({}, work, {angle: angle, flip: flip});
+		const next = Object.assign({}, work, {angle: angle, flip: flip, auto: false});
 		const probe = this.masterOf(Object.assign({}, next, {ax: 0.5, ay: 0.5, scale: 1}));
 		const rad = angle * Math.PI / 180;
 		const cos = Math.cos(rad);
@@ -1298,6 +1437,11 @@
 		return same ? stored : work;
 	};
 
+    /** Put away the phone's tools without changing the stage or the chosen tool. */
+    Session.prototype.closeTools = function () {
+        this.hideLevel();
+    };
+
 	Session.prototype.hideLevel = function () {
 		this.el.querySelector('.ceLevel').hidden = true;
 		this.el.querySelectorAll('[data-ce-level]').forEach(b => b.classList.remove('selected'));
@@ -1443,13 +1587,28 @@
 			handler(event.currentTarget, event);
 		}));
 
-		el.querySelector('[data-ce-more]').addEventListener('click', event => {
-			event.currentTarget.setAttribute('aria-expanded', String(el.classList.toggle('is-open')));
+        el.addEventListener('pointerdown', event => {
+            if (!event.target.closest('.ceTools')) this.hideLevel();
+        });
+        el.querySelector('.ceToolList').addEventListener('scroll', () => {
+            if (!window.matchMedia('(max-width: 720px)').matches) this.hideLevel();
+        });
+		on('[data-ce-checker]', button => {
+			const dark = el.classList.toggle('is-dark-checker');
+			editor.checkerDark = dark;
+			button.classList.toggle('selected', dark);
+			button.setAttribute('aria-pressed', String(dark));
+		});
+		on('[data-ce-grid]', button => {
+			const grid = el.querySelector('.cropGrid');
+			grid.hidden = !grid.hidden;
+			el.classList.toggle('is-grid', !grid.hidden);
+			button.classList.toggle('selected', !grid.hidden);
+			button.setAttribute('aria-pressed', String(!grid.hidden));
 		});
 		on('[data-ce-save]', () => this.save());
 		on('[data-ce-cancel]', () => this.cancel());
-		on('[data-ce-auto]', () => this.auto());
-		on('[data-ce-pin]', () => this.pin());
+		on('[data-ce-pin]', button => button.getAttribute('aria-pressed') === 'true' ? this.auto() : this.pin());
 		on('[data-ce-reset]', button => {
 			const reset = button.dataset.ceReset;
 			reset === 'look' ? this.resetLook() : (reset === 'crops' ? this.resetCrops() : this.resetGeometry());
@@ -1515,7 +1674,14 @@
 			button.classList.add('selected');
 			level.dataset.key = key;
 			level.hidden = false;
-			level.style.top = button.offsetTop + 'px';
+			// On phones the level belongs to the toolbar; desktop keeps it beside the active tool.
+			const narrow = window.matchMedia('(max-width: 720px)').matches;
+			const parent = (narrow ? el : el.querySelector('.ceRight')).getBoundingClientRect();
+			const tools = el.querySelector('.ceTools').getBoundingClientRect();
+			const rect = button.getBoundingClientRect();
+			const top = narrow ? tools.bottom - parent.top + 6 : rect.top + rect.height / 2 - parent.top - level.offsetHeight / 2;
+            if (narrow) level.style.removeProperty('top');
+            else level.style.top = Math.max(0, Math.min(top, parent.height - level.offsetHeight)) + 'px';
 			range.value = this.work.look[key];
 			level.querySelector('output').textContent = this.work.look[key] - 100;
 		});
@@ -1537,24 +1703,29 @@
 		// The slider of ratios: a click picks a declared one - in crops mode the knob glides there, the
 		// frame following. The knob can be dragged too: the master's stays where it is let go, in crops
 		// mode it glides to the nearest declared ratio.
-		el.querySelector('.ceRatios').addEventListener('click', event => {
-			const button = event.target.closest('[data-ce-ratio]');
-			if (!button || !this.work || this.busy || this.sliding) {
-				return;
-			}
-			const item = this.ratios.find(r => r.name === button.dataset.ceRatio);
-			if (this.mode === 'master') {
-				this.setRatio(item.ratio, false);
-			} else if (item.name !== this.ratioName) {
-				this.stash();
-				this.glide(item);
-			}
-		});
+        const chooseRatio = name => {
+            if (!this.work || this.busy || this.sliding) return;
+            if (name === '__original') {
+                if (this.mode === 'master') this.setRatio(this.originalRatio(), false);
+                return;
+            }
+            const item = this.ratios.find(r => r.name === name);
+            if (!item) return;
+            if (this.mode === 'master') this.setRatio(item.ratio, false);
+            else if (item.name !== this.ratioName) {
+                this.stash();
+                this.glide(item);
+            }
+        };
+        el.querySelector('.ceRatios').addEventListener('click', event => {
+            const button = event.target.closest('[data-ce-ratio]');
+            if (button) chooseRatio(button.dataset.ceRatio);
+        });
 		const track = el.querySelector('.ceTrack');
 		const along = event => {
 			const box = track.getBoundingClientRect();
 			// Down on a wide screen, across on a phone.
-			return Math.min(1, Math.max(0, box.width > box.height ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height));
+			return this.trackPosition(Math.min(1, Math.max(0, box.width > box.height ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height)), true);
 		};
 		const slide = event => {
 			if (this.mode === 'master') {
@@ -1563,9 +1734,14 @@
 					return;
 				}
 				track.moved = true;
-				this.setRatio(this.ratioAt(along(event)), true);
+				const position = along(event);
+				const snapped = this.snapRatio(position, Math.max(track.clientWidth, track.clientHeight));
+				this.setRatio(snapped || this.ratioAt(position), !snapped);
 			} else {
-				this.slideTo(along(event));
+				const position = along(event);
+				const nearest = this.nearest(position);
+				const distance = Math.abs(this.trackPosition(nearest.position) - this.trackPosition(position)) * Math.max(track.clientWidth, track.clientHeight);
+				this.slideTo(distance <= editor.snap ? nearest.position : position);
 			}
 		};
 		track.addEventListener('pointerdown', event => {
@@ -1598,6 +1774,7 @@
 		track.addEventListener('pointercancel', stop);
 
 		// The stage: one pointer moves the picture, two zoom it; the wheel zooms too.
+		let stageTap = null;
 		const local = event => {
 			const box = stage.getBoundingClientRect();
 			return {x: event.clientX - box.left, y: event.clientY - box.top};
@@ -1611,6 +1788,12 @@
 			event.preventDefault();
 			stage.setPointerCapture(event.pointerId);
 			const at = local(event);
+			if (event.pointerType === 'touch') {
+				if (this.tool === 'zoom') this.setTool(null);
+				stageTap = this.pointers.size ? null : {id:event.pointerId, x:at.x, y:at.y};
+				if (this.pointers.size) el.classList.add('is-status-hidden');
+			}
+			this.panRaw = null;
 			this.pointers.set(event.pointerId, at);
 			stage.classList.add('is-moving');
 			if (this.pointers.size > 1) {
@@ -1636,14 +1819,16 @@
 				return;
 			}
 			const now = local(event);
+			if (event.pointerType === 'touch' && (this.pointers.size > 1 || (stageTap && Math.hypot(now.x-stageTap.x, now.y-stageTap.y) > 4))) {
+				stageTap = null;
+				el.classList.add('is-status-hidden');
+			}
 			const gesture = this.pointers.size === 1 ? this.gesture : null;
 			if (gesture && gesture.tool === 'pivot') {
-				// The fix point of turning stays in the middle of the frame; that of zooming goes where it is put.
+				// Both tools use the same movable, snapping fix point.
 				if (gesture.moved || Math.hypot(now.x - gesture.start.x, now.y - gesture.start.y) > 3) {
 					gesture.moved = true;
-					if (this.tool !== 'turn') {
-						this.movePivot(now.x, now.y);
-					}
+					this.movePivot(now.x, now.y);
 				}
 			} else if (gesture && (gesture.tool === 'zoom' || gesture.tool === 'turn') && event.shiftKey) {
 				// Shift: the hand. The tool goes on from here once it is let go.
@@ -1687,6 +1872,9 @@
 			if (!this.pointers.has(event.pointerId)) {
 				return;
 			}
+			if (event.type === 'pointerup' && stageTap?.id === event.pointerId && this.pointers.size === 1) el.classList.remove('is-status-hidden');
+			stageTap = null;
+			this.panRaw = null;
 			this.pointers.delete(event.pointerId);
 			if (!this.pointers.size) {
 				stage.classList.remove('is-moving');
@@ -1718,6 +1906,7 @@
 				return;
 			}
 			event.preventDefault();
+			if (window.matchMedia('(pointer:coarse)').matches) el.classList.add('is-status-hidden');
 			const at = local(event);
 			if (event.ctrlKey || event.metaKey) {
 				this.zoomStep(event, at);
@@ -1727,7 +1916,7 @@
 		}, {passive: false});
 
 		el.addEventListener('keydown', event => {
-			if (event.key === 'Enter' && this.dirty() && !event.target.closest('input')) {
+			if (event.key === 'Enter' && this.dirty() && !event.target.closest('input,select,textarea,button,a')) {
 				event.preventDefault();
 				this.save();
 			} else if (event.key === 'Escape' && this.tool) {

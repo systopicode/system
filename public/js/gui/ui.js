@@ -771,13 +771,25 @@ document.addEventListener('click', function (event) {
         const media=frame.querySelector('img,video,audio,iframe');if(!media)return;
         let spinner=frame.querySelector('[data-preview-loading]');
         if(!spinner){spinner=document.createElement('i');spinner.className='cmsIcon cmsIcon-spinner cmsIcon-spin';spinner.dataset.previewLoading='';spinner.setAttribute('aria-label','Loading preview');spinner.setAttribute('role','status');frame.append(spinner);}
-        const ready=()=>{media.dataset.previewReady='1';spinner.hidden=true;};
-        if(!media.dataset.previewWatched){media.dataset.previewWatched='1';['load','loadeddata','error'].forEach(type=>media.addEventListener(type,ready));new MutationObserver(()=>{delete media.dataset.previewReady;spinner.hidden=false;}).observe(media,{attributes:true,attributeFilter:['src']});}
-        let loaded=media.dataset.previewReady==='1';
-        if(media.tagName==='IMG')loaded ||= media.complete;
-        else if(media.tagName==='IFRAME'){try{loaded ||= media.contentDocument?.readyState==='complete';}catch{}}
-        else loaded ||= media.readyState>=2;
-        spinner.hidden=loaded;
+        const sync=()=>{
+            const source=media.getAttribute('src') || media.getAttribute('srcset') || media.getAttribute('srcdoc') || media.querySelector('source[src]')?.getAttribute('src');
+            const active=!!source && !media.hidden && !media.classList.contains('is-hidden');
+            let loaded=media.dataset.previewReady==='1';
+            if(media.tagName==='IMG')loaded ||= media.complete;
+            else if(media.tagName==='IFRAME'){try{loaded ||= media.contentDocument?.readyState==='complete';}catch{}}
+            else loaded ||= media.readyState>=2;
+            spinner.hidden=!active || loaded;
+        };
+        const ready=()=>{media.dataset.previewReady='1';sync();};
+        if(!media.dataset.previewWatched){
+            media.dataset.previewWatched='1';
+            ['load','loadeddata','error'].forEach(type=>media.addEventListener(type,ready));
+            new MutationObserver(changes=>{
+                if(changes.some(change=>['src','srcset','srcdoc'].includes(change.attributeName)))delete media.dataset.previewReady;
+                sync();
+            }).observe(media,{attributes:true,attributeFilter:['src','srcset','srcdoc','hidden','class'],childList:true,subtree:true});
+        }
+        sync();
     });}
     document.addEventListener('cms:rendered',watchPreviews);document.addEventListener('DOMContentLoaded',watchPreviews);
 })();

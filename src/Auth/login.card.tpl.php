@@ -59,7 +59,7 @@ if ($authMethod === 'device_code' && is_array($authPair) && $authPairUrl !== '' 
     $qr = \qr::svgMarkup(\qr::payload('url', ['url' => $authPairUrl]), 4, 'M', 'qr-code');
 }
 
-$switch = '<p class="authFoot"><a class="button transparent authSwitch ajax" href="?method=choose"><i class="cmsIcon cmsIcon-arrow-left"></i><span>Use another method</span></a></p>';
+$switch = '<p class="authFoot"><a class="button transparent authSwitch ajax" data-focus-id="auth-method-choose" href="?method=choose"><i class="cmsIcon cmsIcon-arrow-left"></i><span>Use another method</span></a></p>';
 $showSwitch = ($authMethod === 'passkey' && $authPasskey)
     || (in_array($authMethod, ['device_code', 'code'], true) && $authCodes)
     || $authMethod === 'password';
@@ -173,25 +173,25 @@ $codeChars = str_split(substr(strtoupper((string) preg_replace('/[^0-9A-Z]/', ''
         <?= $authMessages ?>
         <div class="authMethods cmsChoices">
             <?php if ($authPasskey) { ?>
-                <a class="authMethod cmsChoice ajax" href="?method=passkey">
+                <a class="authMethod cmsChoice ajax" data-focus-id="auth-method-passkey" href="?method=passkey">
                     <i class="cmsIcon cmsIcon-user-viewfinder"></i>
                     <span><b>Passkey</b><small>Face ID, Touch ID or a security key.</small></span>
                     <i class="cmsIcon cmsIcon-chevron-right"></i>
                 </a>
             <?php } ?>
             <?php if ($authCodes) { ?>
-                <a class="authMethod cmsChoice ajax" href="?method=code">
+                <a class="authMethod cmsChoice ajax" data-focus-id="auth-method-code" href="?method=code">
                     <i class="cmsIcon cmsIcon-input-numeric"></i>
                     <span><b>Scan or enter code</b><small>You have a sign-in code or QR code.</small></span>
                     <i class="cmsIcon cmsIcon-chevron-right"></i>
                 </a>
-                <a class="authMethod cmsChoice ajax" href="?method=device_code">
+                <a class="authMethod cmsChoice ajax" data-focus-id="auth-method-device_code" href="?method=device_code">
                     <i class="cmsIcon cmsIcon-qrcode"></i>
                     <span><b>Sign in with another device</b><small>Use another signed-in device to sign in here.</small></span>
                     <i class="cmsIcon cmsIcon-chevron-right"></i>
                 </a>
             <?php } ?>
-            <a class="authMethod cmsChoice ajax" href="?method=password">
+            <a class="authMethod cmsChoice ajax" data-focus-id="auth-method-password" href="?method=password">
                 <i class="cmsIcon cmsIcon-input-password"></i>
                 <span><b>Username &amp; password</b><small>Enter your username or email and password.</small></span>
                 <i class="cmsIcon cmsIcon-chevron-right"></i>

@@ -286,6 +286,18 @@ final class Variants
         return ['ratio' => $ratio, 'megapixels' => $megapixels, 'original' => false];
     }
 
+    /** The crop to open for a ratio, generated variant or legacy alias. */
+    public static function editorRatio(string $format): ?Ratio
+    {
+        if (self::format($format) !== null) return null;
+        $ratio = self::parse($format)['ratio'] ?? Ratio::of(str_ireplace('by', ':', $format));
+        if ($ratio === null && class_exists('mediaFormats', false)) {
+            $named = \mediaFormats::get()[$format] ?? null;
+            $ratio = is_array($named) ? self::alias($named)['ratio'] : null;
+        }
+        return $ratio === null ? null : (self::ratio($ratio->name) ?? self::nearestRatio($ratio));
+    }
+
     /**
      * The declared ratio nearest to any other one, on the logarithmic scale -
      * what a named format of an odd size (1788 x 2160) is shown in.

@@ -42,7 +42,7 @@ html.cms-keyboard .cmslightbox:not(.fileEditor) > section{
 }
 }
 
-.cmslightbox section > header h1{
+.cmslightbox > section > header h1{
     flex: 1 1 auto;
 }
 
@@ -56,11 +56,11 @@ html.cms-keyboard .cmslightbox:not(.fileEditor) > section{
    link, or a button. It stays in the header row. The glyph is centred in a
    fixed square, so hover and focus paint that square and do not move it. */
 @media (min-width: 1025px) and (orientation: landscape), (min-width: 1401px){
-    body.cms .cmslightbox section > header:has([class*="xmark"]){
+    body.cms .cmslightbox > section > header:has([class*="xmark"]){
         padding-right: calc(var(--cmsCardPadding) / 2);
     }
-    body.cms .cmslightbox section > header li:has([class*="xmark"]),
-    body.cms .cmslightbox section > header > :is(a, button:where([data-cms-action])):has([class*="xmark"]){
+    body.cms .cmslightbox > section > header li:has([class*="xmark"]),
+    body.cms .cmslightbox > section > header > :is(a, button:where([data-cms-action])):has([class*="xmark"]){
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -71,7 +71,7 @@ html.cms-keyboard .cmslightbox:not(.fileEditor) > section{
         margin: 0;
         padding: 0;
     }
-    body.cms .cmslightbox section > header :is(:is(a, button:where([data-cms-action])), button:where(:not([data-cms-action]))):has([class*="xmark"]){
+    body.cms .cmslightbox > section > header :is(:is(a, button:where([data-cms-action])), button:where(:not([data-cms-action]))):has([class*="xmark"]){
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -84,7 +84,7 @@ html.cms-keyboard .cmslightbox:not(.fileEditor) > section{
         background: transparent;
         font-size: 1.25rem;
     }
-    body.cms .cmslightbox section > header :is(:is(a, button:where([data-cms-action])), button:where(:not([data-cms-action]))):has([class*="xmark"]) i{
+    body.cms .cmslightbox > section > header :is(:is(a, button:where([data-cms-action])), button:where(:not([data-cms-action]))):has([class*="xmark"]) i{
         width: 1.25rem;
         font-size: 1.25rem;
         text-align: center;
@@ -108,8 +108,8 @@ body.cms .cmslightbox > section > header h1{
     line-height: 1.3;
 }
 
-.cmslightbox section > header > :is(a, button:where([data-cms-action])),
-.cmslightbox section > header > ul{
+.cmslightbox > section > header > :is(a, button:where([data-cms-action])),
+.cmslightbox > section > header > ul{
     margin-left: auto;
 }
 
@@ -157,8 +157,8 @@ body.cms .cmslightbox > section > header h1{
     max-height: none;
 }
 
-.cmslightbox section > header,
-.cmslightbox section > footer{
+.cmslightbox > section > header,
+.cmslightbox > section > footer{
     flex: 0 0 auto;
     min-height: 3.25rem;
     white-space: nowrap;
@@ -167,7 +167,7 @@ body.cms .cmslightbox > section > header h1{
     z-index: 5;
 }
 
-.cmslightbox section > footer{
+.cmslightbox > section > footer{
     flex-direction: row;
     justify-content: flex-end;
     padding: .5rem calc(var(--cmsCardPadding) + .5rem);
@@ -181,7 +181,7 @@ body.cms .cmslightbox > section > header h1{
     margin: 0;
 }
 
-body .cmslightbox section > main{
+body .cmslightbox > section > main{
     flex: 1 1 auto;
     width: 100%;
     overflow-x: hidden;
@@ -205,9 +205,9 @@ body .cmslightbox section > main{
     margin: 0 0 1.25rem 0;
 }
 
-/* One section style in every lightbox: a small uppercase heading over a
-   hairline. Cards (.widget) drop their frame here and read as sections. */
-.cmslightbox:not([data-account-sheet]) section > main h2:not(.widget.is-list h2),
+/* Plain sections use a small uppercase heading over a hairline.
+   Widgets and boxes keep the shared heading style. */
+.cmslightbox:not([data-account-sheet]) section > main h2:not(.widget h2, .cmsBox h2),
 body .cmslightbox section > div.layout > aside:not(.cms) h3{
     margin: 0 0 0.75rem;
     padding-bottom: 0.4rem;

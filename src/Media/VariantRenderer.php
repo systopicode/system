@@ -28,8 +28,8 @@ final class VariantRenderer
     /** The types a variant may be asked for in. */
     public const TYPES = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'png' => 'image/png'];
 
-    /** What a picture can be made from; everything else has no variants. */
-    public const SOURCES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+    /** Sources of still variants. GIFs keep their original animation and have no crops. */
+    public const SOURCES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
     /** `--original`: the untouched picture for the editor, small enough for a browser. */
     public const ORIGINAL_MEGAPIXELS = 2.0;
@@ -225,10 +225,12 @@ final class VariantRenderer
         $channels = \Imagick::CHANNEL_RED | \Imagick::CHANNEL_GREEN | \Imagick::CHANNEL_BLUE;
         if ($brightness !== 100) {
             $image->evaluateImage(\Imagick::EVALUATE_MULTIPLY, $brightness / 100, $channels);
+            $image->clampImage($channels);
         }
         if ($contrast !== 100) {
             $factor = $contrast / 100;
             $image->functionImage(\Imagick::FUNCTION_POLYNOMIAL, [$factor, (1 - $factor) * 0.5], $channels);
+            $image->clampImage($channels);
         }
         if ($saturation !== 100) {
             $s = $saturation / 100;
@@ -239,6 +241,7 @@ final class VariantRenderer
                 0, 0, 0, 1, 0,
                 0, 0, 0, 0, 1,
             ]);
+            $image->clampImage($channels);
         }
     }
 

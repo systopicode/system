@@ -24,7 +24,7 @@
 .widget > header,
 .widget > summary,
 .widget > footer,
-.cmslightbox section > footer{
+.cmslightbox > section > footer{
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
@@ -37,7 +37,7 @@
 	border: none;
 }
 
-.cmslightbox section > header{
+.cmslightbox > section > header{
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
@@ -68,12 +68,12 @@ pre.backupLog{
 }
 
 .widget > footer,
-.cmslightbox section > footer{
+.cmslightbox > section > footer{
 	justify-content: flex-end;
 	border-top: 1px solid var(--cmsLine);
 }
 
-.cmslightbox section > footer{
+.cmslightbox > section > footer{
 	padding-inline: calc(var(--cmsCardPadding) + .5rem);
 	border-top-color: var(--cmsLineStrong);
 }
@@ -92,7 +92,7 @@ pre.backupLog{
 }
 
 .cms .widget > header :is(h1, h2),
-.cmslightbox section > header h1{
+.cmslightbox > section > header h1{
 	flex: 1 1 auto;
 	min-width: 0;
 	overflow: hidden;
@@ -175,7 +175,7 @@ pre.backupLog{
 	text-overflow: ellipsis;
 }
 
-.cmslightbox section > header h1{
+.cmslightbox > section > header h1{
 	display: block;
 	flex: 1 1 auto;
 	min-width: 0;

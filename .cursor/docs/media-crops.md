@@ -183,20 +183,28 @@ wartet bis 25 Sekunden.
 ## Templates
 
 ```php
-$media->getCrop('16:9')->toImgHtml()                 // <img> mit srcset, sizes, width, height
-$media->getCrop('16:9')->toImgHtml(['class' => 'hero', 'sizes' => '(min-width: 900px) 50vw, 100vw'])
+$media->getCrop('16:9')->toPictureHtml()                 // <picture><img> mit srcset, sizes, width, height
+$media->getCrop('16:9')->toPictureHtml([], ['class' => 'hero', 'sizes' => '(min-width: 900px) 50vw, 100vw'])
 $media->getCrop('16:9')->toPictureHtml(['(max-width: 600px)' => '1:1'])   // andere Ratio je Media Query
 $media->getCrop('16:9')->getUrl(2)                   // eine Adresse, ca. 2 MP
-$media->getCrop()->toImgHtml()                       // ohne Ratio: der Master
+$media->getCrop()->toPictureHtml()                       // ohne Ratio: der Master
 $media->toAutoHtml(['style' => 'width:100%;height:40vh'])   // die Box entscheidet Ratio und Size
 ```
 
+- `toPictureHtml()` ist die einheitliche Ausgabe: immer ein `<picture>` mit
+  einem `<img>`, auch für einen Master oder einen festen Crop ohne Gerätewechsel.
+  Nur bei abweichenden Crops pro Media Query kommen `<source>`-Elemente hinzu.
+- `toImgHtml($attributes)` bleibt als **deprecated Weiterleitung** auf
+  `toPictureHtml([], $attributes)` erhalten. Alte Templates funktionieren weiter;
+  neue Templates verwenden `toPictureHtml()`. Alte Aufrufe melden über den
+  vorhandenen `p()`-Debughelfer einen Deprecated-Hinweis; die Weiterleitung
+  enthält keine eigene Ausgabelogik.
 - Die Seite nennt die Ratio, **der Browser wählt die Größe** (`srcset` mit
   Breiten).
 - Eine nicht deklarierte Ratio wird in der nächsten deklarierten gezeigt.
-- `toAutoHtml()`: das Template gibt dem Element per CSS eine Größe; das Bild
-  startet erst nach dem Script — für das Hauptbild einer Seite die Ratio
-  nennen.
+- `toAutoHtml()`: das Template gibt dem enthaltenen Bild per CSS eine Größe;
+  zunächst erscheint der responsive Master. Der optionale Lader wählt danach
+  den Container-Crop. Für das Hauptbild die Ratio mit `toPictureHtml()` nennen.
 - Ein svg oder Dokument ist sein Original.
 - Die Crops aller Medien einer Seite werden zusammen gelesen
   (`MediaCrops::announce()` / `lazy()`).
@@ -264,10 +272,10 @@ alte Teil von `media.php`. Das Aufräumen des alten Renderers steht unter
 
 `public/js/core/media.js` (`sys.media`), auf jeder Seite:
 
-- **Wartende Bilder:** fehlt die Datei, schreibt `toImgHtml()` einen
-  Platzhalter mit der kleinen Master-Stufe als Hintergrund, per CSS auf den
-  Ausschnitt geschoben. Der Lader fragt die echten Dateien an — sichtbare
-  zuerst, drei gleichzeitig, bei 503 später wieder.
+- **Native Bilder:** `toPictureHtml()` schreibt sofort echte `src`-/`srcset`-
+  Adressen. Fehlende Dateien erzeugt der Server beim Abruf; der Browser wählt
+  die Auflösung und lädt sichtbare Bilder selbst. Dafür ist kein Lader nötig.
+  Die Warteschlange bleibt für ältere Platzhalter und optionale Container-Crops.
 - **`sizes`:** Bilder mit `sizes="auto, …"` bekommen ihre gemessene Breite.
 - **`toAutoHtml()`:** nächste deklarierte Ratio zur Box, kleinste Size mit
   genug echten Pixeln.
@@ -286,41 +294,68 @@ Datei-Editor (`admin/pages/editor/file/`), `public/js/gui/cropEditor.js`
   gibt) — `…/editor/file/image/master|crops|formats/?target_id=…`. Das
   Panel schreibt sie als Links in den Kopf des Fensters hinter den Titel
   (`Editor\File\Image\Panel::tabs()`, `nav.ceTabs`, die Reiter von
-  `50_forms.css`, `[role="tab"]`); auf dem Telefon nur die Symbole. Ein
+  `50_forms.css`, `[role="tab"]`); auf dem Telefon als horizontal scrollbare
+  Reihe mit Textbeschriftungen. Ein
   Reiter öffnet den Editor neu in seinem Modus (`open({mode, ratio})`, der
   vorige wird mit `close(true)` weggeräumt); ungespeicherte Änderungen
   fragt der Wächter für Links nach draußen ab. `&format=` an der Adresse
   des Datei-Editors wählt Reiter und Startbild: ein festes Format → Formats,
   eine Ratio oder ein Alias (`16by9`, `fullWidth`) → Crops bei dieser Ratio.
-- **Formats-Modus** (`fixed` im Script, intern `mode = 'crops'`): links die
-  Ratios ausgegraut (`ol.ceGhosts`, nicht wählbar), darüber die festen
+- **Auswahl links (2026-11-24):** Im Master die deklarierten Ratios und
+  das Originalverhältnis; zwischen den Rastpunkten bleibt der Regler frei.
+  Ein eigener frei ziehbarer Rahmen ist nicht vorgesehen. Im Crops-Reiter
+  stehen ausschließlich die deklarierten Ratios, im Formats-Reiter
+  ausschließlich die konfigurierten festen Formate. Keine ausgegrauten
+  Vergleichs-Ratios oder zusätzliche Original-Referenz in diesen beiden
+  Reitern. Text und Vorschau bilden gemeinsam einen Button; nahe Punkte
+  werden mit ausreichend Abstand angezeigt, der Regler folgt derselben
+  Anzeige-Skala. Der gespeicherte Ausschnitt behält sein exaktes Verhältnis.
+- **Telefon bis 720 px (2026-11-25):** Werkzeuge als eine horizontal
+  wischbare Reihe oberhalb der Bildfläche, ohne Menüknopf oder Rollbalken.
+  Der aktive Farbregler schwebt darunter über dem Schachbrett, mit derselben
+  abgerundeten Fläche wie auf dem Desktop; die Bildfläche bleibt gleich groß. Unten
+  stehen die Verhältnisse direkt über einem festen Slider. Beim Ziehen und
+  Gleiten des Sliders scrollen sie mit; die aktuelle Auswahl bleibt über
+  dem Knopf. Manuelles Wischen verschiebt nur die Auswahlleiste und bleibt
+  bis zur nächsten Verhältnisänderung erhalten. Beide Leisten nutzen
+  natives horizontales Scrollen; Bildgesten bleiben auf der Bildfläche.
+  Die unteren Verhältnisbuttons sind 40 px hoch und seitlich enger gepolstert.
+  Beim Ziehen und Zwei-Finger-Zoom auf der Bildfläche verschwindet die
+  Statusplakette; ein Tap auf das Bild zeigt sie wieder. Fehlermeldungen
+  bleiben sichtbar. Der Zoom-Fixpunkt-Button entfällt auf Touchgeräten,
+  einschließlich breiter Touch- und Hybrid-Ansichten; Pinch-Zoom bleibt.
+  Das Fenster lässt sich nur am oberen Anfasser ziehen. Vor dem Schließen
+  fragt `cms:beforeclose` dieselben Änderungswächter wie der Schließen-Knopf;
+  Abbrechen setzt die Drag-Stile zurück und erhält Fenster und Bilddaten.
+  Die Tabs unter der Überschrift scrollen nur horizontal. Die gemeinsame
+  Ausrichtung (auch User Edit) zentriert eine neue Auswahl oder nach einer
+  Größenänderung; manuelles Scrollen bleibt bis dahin unangetastet.
+- **Formats-Modus** (`fixed` im Script, intern `mode = 'crops'`): feste
   Formate mit Namen an ihrer Ratio-Stelle (außerhalb geklemmt). Zwischen
   ihnen wird nichts interpoliert (`cropAt()` = das nächste), Ziehen am
-  Regler springt. ↺ = zurück auf den berechneten Crop (`auto` aus dem
-  Zustand des Servers), 📌, Reset all wie bei den Crops; Apply schickt
-  `saveFormatCrops`.
-- **Der Ort sagt, worauf etwas wirkt** (2026-11-20):
-  - **Links der Regler:** was bearbeitet wird (im Crops-Modus Navigation).
-  - **Mitte das Bild; seine Ecke oben rechts** (nur Crops-Modus) wirkt nur
-    auf den gezeigten Crop: ↺ zurück auf automatisch (wieder berechnet, bei
-    einem Hand-Crop also Löschen) — oder 📌 (`pin`) bei einem berechneten,
-    unveränderten Crop: ihn so behalten, wie er zu sehen ist, als Hand-Crop;
-    Änderungen der Nachbarn bewegen ihn dann nicht mehr (`pinnable()`,
-    `pin()`). Immer nur einer der beiden.
-  - **Rechts oben die Werkzeuge**, zwei je Zeile: Basis fill/fit (doppelt
-    breit), Pan (Tabler `hand-stop`) und Zoom (`resize`) als Auswahl —
-    einer ist immer gewählt, Pan zu Beginn; dann Spiegeln, Drehen, 90°,
-    darunter doppelt breit **Reset Geometrie** — Trennlinie — Helligkeit, Kontrast,
-    Sättigung, darunter **Reset Farbe**. Die beiden Resets gibt es nur im
-    Master; sie bleiben sichtbar und sind ausgegraut, solange die Gruppe
-    unverändert ist (`geometryUnchanged()`, `lookUnchanged()`). Reset
-    Geometrie: automatisch (das ganze Bild), nicht gedreht, nicht gespiegelt,
-    `fill`, der Look bleibt (`resetGeometry()`); Reset Farbe: Look 100/100/100,
-    die Geometrie bleibt (`resetLook()`). Der Regler eines Farbwerkzeugs
-    öffnet links daneben. Im Crops-Modus unter Pan/Zoom doppelt breit
-    **Reset all**: alle Hand-Crops zurück auf automatisch, als ausstehende
-    Änderung wie jede andere (`resetCrops()`); ausgegraut, solange kein Crop
-    von Hand gesetzt, ausstehend oder auf dem Bild verändert ist (`anyCrop()`).
+  Regler springt. Der Pin-Schalter rechts wechselt zwischen festgehaltenem
+  und berechnetem Crop; der Radiergummi setzt alle festen Crops zurück.
+  Apply schickt `saveFormatCrops`. Aliasse aus `media.aliases` sind keine
+  eigenen festen Formate und bekommen hier keinen Eintrag.
+- **Der Ort sagt, worauf etwas wirkt** (2026-11-24):
+  - **Links der Regler:** was bearbeitet wird (im Crops-/Formats-Modus Navigation).
+  - **Mitte das Bild:** verschieben, zoomen, drehen; keine schwebenden
+    Crop-Aktionen mehr in der Bildecke.
+  - **Rechts oben die Werkzeuge**, zwei je Zeile: zuerst Basis fill/fit und
+    Verschieben (Vier-Pfeil-Symbol), darunter Raster und Schachbrett-Kontrast.
+    Im Master folgen Zoom um einen Fixpunkt und Spiegeln, freies Drehen und
+    90°, danach der graue Radiergummi für die Geometrie. Die Farbgruppe
+    enthält Helligkeit, Kontrast, Sättigung und ihren grauen Radiergummi.
+    Die Resets sind deaktiviert, solange ihre Gruppe unverändert ist.
+    Reset Geometrie setzt auf automatisch (ganzes Bild), nicht gedreht,
+    nicht gespiegelt, `fill`; der Look bleibt (`resetGeometry()`). Reset
+    Farbe setzt den Look auf 100/100/100, die Geometrie bleibt (`resetLook()`).
+    Der Regler eines Farbwerkzeugs öffnet links daneben.
+    In Crops/Formats stehen stattdessen Pin-Schalter und ein Radiergummi
+    für alle Crops: Pin hält den gezeigten Ausschnitt fest oder schaltet ihn
+    zurück auf automatisch. Alles wartet auf Apply. Ein festgehaltener
+    Ratio-Crop beeinflusst seine berechneten Nachbarn, ein fester Format-Crop
+    nur sein eigenes Format.
   - **Basis-Symbol** (eigenes SVG, `BASIS` in cropEditor.js): gestrichelt
     das Bild (16:9, halbe Deckkraft), durchgezogen der Crop (1:1), dünne
     Linien, kleine Radien. fill: der Crop im Bild, fit: das Bild im Crop.
@@ -328,8 +363,8 @@ Datei-Editor (`admin/pages/editor/file/`), `public/js/gui/cropEditor.js`
     der Crop bleibt; nach dem Umschalten erst wieder, wenn die Maus den Knopf
     verlassen hat (`.is-switched`; ohne Animation bei `prefers-reduced-motion`).
   - **Rechts unten „Discard" und „Apply"** (Text, kein Symbol; „Apply (n)",
-    wenn mehrere Crops warten) für alles, was im Modus wartet; nur sichtbar,
-    wenn etwas wartet.
+    wenn mehrere Crops warten) für alles, was im Modus wartet. Beide bleiben
+    sichtbar und sind ohne ausstehende Änderungen deaktiviert.
   - Telefon: Regler unten quer, Werkzeuge im Menü, Discard/Apply als Zeile
     ganz unten.
 - **Was nicht geht, wird nicht gezeigt** (statt ausgegraut): Look, Drehen,
@@ -371,13 +406,13 @@ Datei-Editor (`admin/pages/editor/file/`), `public/js/gui/cropEditor.js`
   den beiden Nachbar-Ratios (`cropAt()`), beim Loslassen gleitet der Knopf
   auf die nächste deklarierte Ratio. Dunkle Symbole sind Hand-Crops, das
   gelbe ist das gezeigte.
-- **Regler:** die Kreise stehen in einer Linie und überlappen; 1:1 liegt
-  ganz hinten, die Enden vorn, Hover und Auswahl holen nach vorn. Links der
-  Name; überdeckte Namen erscheinen nur beim Hover.
+- **Regler:** Text und Verhältnis-Vorschau sind gemeinsam klickbar.
+  Nahe Verhältnisse werden auseinandergerückt; Auswahl und Slider verwenden
+  dieselben Anzeigepositionen, ohne das gespeicherte Verhältnis zu ändern.
 - **CSS-Falle:** `50_forms.css` kommt nach `14_cropEditor.css` und setzt für
   `.cms .button` / `.cms button` `display: inline-flex`, Ränder und
   `box-shadow: none !important`. Eigene Regeln für Knöpfe brauchen mehr
-  Spezifität (`.ceStage > .ceMore`), Schatten gehen nur über `filter`.
+  Spezifität (`.cropEditor .ceToolGroup > .button`), Schatten gehen nur über `filter`.
 - Der Rahmen steht, das Bild bewegt sich: ziehen, Rad oder zwei Finger.
 - **Zoom-Werkzeug** und **Dreh-Werkzeug** arbeiten um einen Fixpunkt
   (Fadenkreuz; beim Zoom verschiebbar, rastet an den neun Punkten des
@@ -461,9 +496,9 @@ admin/pages/editor/file/                 Rahmen: Kopf, Stage der Art, Seitenleis
   Original (`var/original/`), dann ein Raster - quer die Größen und die
   eigenen Pixel, längs Master und Ratios, je Zelle der Variantenname
   (`2mp4by3`) mit Pixeln; eine Größe über dem Bild entsteht in seinen
-  eigenen Pixeln (schraffiert). Darunter Listen: feste Formate, Formatnamen
-  (System und Projekt, mit der Variante, die sie sind), übrige Dateien im
-  Ordner. Gemacht: grün. Ein Klick öffnet die Datei in einem neuen Fenster -
+  eigenen Pixeln (schraffiert). Darunter Listen: feste Formate und übrige
+  Dateien im Ordner. Kompatibilitäts-Aliasse sind keine zusätzlichen Varianten
+  und werden weder aufgelistet noch mitgezählt. Gemacht: grün. Ein Klick öffnet die Datei in einem neuen Fenster -
   eine noch nicht gemachte entsteht dabei.
 - `File\Panel::$kind` (`Presentation::editorKind()`) wählt die Stage; Panels der Arten erben die Klasse
   (`bequests`), `image/` hat eine eigene (Reiter) und vererbt sie an die
@@ -579,3 +614,187 @@ node tests/media-crop-editor.mjs        Bedienlogik des Editors ohne Browser
 - **Backup:** der Master in der kleinsten Size soll mitreisen.
 - Der Lader und der Editor sind nur teilweise in einem echten Browser
   geprüft (kein Playwright in der Agenten-Umgebung).
+
+### Bildauswahl und MML (2026-11-25)
+
+Die Bildauswahl im WYSIWYG und Link-Dialog bietet Master und die konfigurierten
+Ratios, ohne Aliasnamen, Pixelmaße oder Megapixelstufen. Gespeichert wird etwa
+`media:42?format=16by9` oder `media:42?format=master`. Die Anzeige verwendet
+`MediaRefs::imageSource()` mit der vorhandenen Master-/Crop-Ausgabe. Ein Download
+ohne Format bleibt das Original. Bereits gespeicherte Aliasse bleiben für andere
+Projekte kompatibel; sie sind keine neuen Auswahlmöglichkeiten.
+
+Raster-Vorschauen der MML und des Dashboards verwenden den Master in der kleinsten
+Größenstufe (`Panel::thumbOf()`), nicht mehr das alte mmlThumb-Format. SVGs bleiben
+ihr Original; GIFs bekommen in der Bibliothek weiterhin ein statisches Thumbnail,
+während ihr Original und die Frontend-Ausgabe animiert bleiben. Videos verwenden
+ein vorhandenes Poster.
+
+
+### WYSIWYG: Verhältnis je Geräteansicht (2026-11-25)
+
+Einzelne Bilder im Text können für Desktop, Tablet und Smartphone verschiedene
+Ratios wählen. Oben die Vorschau wechseln, am Bild das Menü „Aspect ratio · …“
+öffnen und das Verhältnis wählen. „Master“ verwendet wieder das Master-Verhältnis
+für diese Ansicht. Ohne eigene Gerätewahl bleibt das bisherige `format` die Basis
+(bei neuen Bildern Master). Dasselbe Medium an einer anderen Textstelle hat seine
+eigene Auswahl. Die gespeicherten Crops des Mediums werden dadurch nicht geändert.
+
+Die Referenz trägt die Zuordnung, zum Beispiel
+`media:42?format=master&desktop=16by9&tablet=1by1&mobile=9by16`.
+`PreviewWidths::of()` liest die Grenzen aus dem Projekt-CSS; Vorschau-Schalter,
+Bildmenü und Frontend verwenden dieselben Werte. In „Fit“ zählt die tatsächliche
+Breite von `article.cmsContent`. Projekte ohne Gerätegrenzen behalten die globale
+Verhältnisauswahl.
+
+`Resolver` gibt im Frontend für solche Referenzen ein `<picture>` mit `source`
+für Smartphone und Tablet sowie einem Desktop-`img` aus. Die vorhandene
+`Picture::toPictureHtml()`-Ausgabe liefert die Crops, `srcset`, `sizes` und Maße;
+die Auflösungsstufe wählt weiterhin der Browser. Im Texteditor bleibt es ein
+bearbeitbares `img`. Temporäre `data-ref-image-views` und `data-ref-image-size`
+steuern die Vorschau und werden beim Normalisieren entfernt; Vorschauwechsel
+speichern nicht und hinterlassen keine generierten Breiten/Höhen im Text.
+
+Fest in Templates eingebaute Bilder haben diese Auswahl nicht. Dort bestimmt CSS
+die Bildfläche; für eine mit der Fläche wechselnde Ratio dient die vorhandene
+`toAutoHtml()`-Ausgabe.
+
+Prüfungen: `cms/tests/image-device-fixture.php --check` und lokaler HTTP-Server
+mit derselben Fixture, dazu `cms/tests/image-device-ui.mjs`: echte Referenzauflösung,
+Bilddateien und PHP-Aktion, getrennte Testdaten ohne Projektschreibzugriff.
+
+
+### Auflösung und Template-Test (2026-11-25)
+
+Auch ein einfaches WYSIWYG-Bild mit `format=master` oder einer Ratio bekommt im
+Frontend jetzt die bestehende `Picture::toPictureHtml()`-Ausgabe mit `srcset`,
+`sizes="auto, 100vw"` und echten Bildadressen auch für noch nicht gerenderte Dateien. Zuvor
+bekamen nur Referenzen mit Gerätezuordnung diese Auswahl; einfache Bilder
+blieben bei einer einzelnen Vorschauadresse. Explizites `format=original`
+bleibt das hochgeladene Original. Im Texteditor ändert sich dadurch nichts.
+
+Die Größenstufen 0,5 / 1 / 2 / 5 / 10 MP bestimmen die Pixelmenge, nicht die
+Kompression. Bei `toAutoHtml()` wählt der vorhandene Lader zuerst anhand der
+CSS-Bildfläche die nächste deklarierte Ratio und dann eine ausreichende Size
+für deren Breite/Höhe mal Display-Pixeldichte. Er rechnet nicht über die
+nativen Pixel des Crops hinaus. Beim Verkleinern darf die größere, bereits
+geladene Size bleiben. Die Kompression der erzeugten WebP-Dateien ist für alle
+Stufen gleich.
+
+Das temporäre Testfeld im Projekt Stefan Pohl wurde nach der vollständigen
+Prüfung am 2026-11-25 samt Projekt-CSS, Diagnose-JavaScript und spezieller
+Test-Partial entfernt. Die allgemeinen nativen Bild- und Geräteprüfungen bleiben.
+
+
+### Native Bildausgabe ohne zusätzlichen Lader (2026-11-25)
+
+`Picture::toPictureHtml()` geben auch bei leerem Varianten-Cache
+sofort echte `src`-/`srcset`-Adressen aus. Der Browser wählt eine Größe und fordert
+sie direkt an; `VariantServer` erzeugt die fehlende Datei mit seiner vorhandenen
+Begrenzung der gleichzeitigen Renderings. Kein Placeholder mit `data-media-src`
+und keine zusätzliche Master-Vorschau für normale Bilder. Standard bleibt
+`loading="lazy"`; Einstiegsbilder setzen `loading="eager"`, sinnvolle `sizes`
+und gegebenenfalls `fetchpriority="high"`.
+
+Die native Auflösungswahl funktioniert ohne JavaScript. Bei `sizes="auto, 100vw"`
+dient `100vw` als Rückfall; ein Template mit bekannter Spaltenbreite gibt genaue
+`sizes` an. Browser ohne automatische Layoutgrößen können sonst zu große
+Kandidaten wählen. Der bestehende Größenhelfer ist nur eine optionale Ergänzung.
+
+`toAutoHtml()` behält für frei wechselnde Container-Crops seine optionale
+Erweiterung: HTML-`source media` hat keine Abfrage des beliebigen Elterncontainers.
+Ohne Erweiterung erscheint jetzt ein responsiver Master mit nativem `srcset`.
+Sobald ein Container-Crop bereit ist, entfernt die Erweiterung dessen Master-
+`srcset`, damit es die ausgewählte Crop-Adresse nicht überstimmt. Gerät-/Fenster-
+abhängige Crops über `picture` brauchen diese Erweiterung nicht.
+
+Lazy Loading braucht kein eingebundenes Bildskript. Wird JavaScript in den
+Browsereinstellungen vollständig deaktiviert, laden Browser Lazy-Bilder aus
+Datenschutzgründen sofort; Bildauswahl und Darstellung funktionieren trotzdem.
+
+Verifiziert mit `cms/tests/native-image-fixture.php` (PHP-Server Port 18797) und
+`cms/tests/native-image-ui.mjs`: produktiver Renderer und VariantServer,
+ausschließlich Wegwerfdateien, leerer Cache vor jeder Prüfung; 1440/834/390 px,
+1×/2×, JavaScript aus/an. Richtige native Quellen, echte erstmalige Erzeugung,
+Master-/Container-Fallback, Touch-Anker und Lazy Loading ohne HEAD-/Script-
+Requests. Dazu vorhandene WYSIWYG-Geräte- und Projekt-Container-Prüfungen.
+
+
+### Projektbezogene Geräteabfragen und Konfliktschutz (2026-11-26)
+
+Die Zuordnung Smartphone/Tablet steht direkt vor der vorhandenen Media Query im
+Projekt-CSS. Die Grenze wird damit nur einmal gepflegt; jedes Projekt darf eigene
+Bedingungen verwenden:
+
+```css
+/* cms-preview: mobile */
+@media only screen and (max-width: 768px) { /* Smartphone-Layout */ }
+
+/* cms-preview: tablet 900px */
+@media screen and (40rem <= width <= 64rem) { /* Tablet-Layout */ }
+```
+
+`PreviewWidths::read()` liefert sowohl die Vorschaugrößen als auch die vollständigen
+Abfragen. Eine optionale Pixelzahl nach dem Gerätenamen legt nur die repräsentative
+Vorschaubreite fest; ohne sie wird die obere Grenze verwendet. Bei Abfragen ohne
+obere Breitenbegrenzung ist die Pixelzahl erforderlich. Nicht vorhandene Geräte
+werden nicht künstlich ergänzt. Die mobile Quelle steht vor der Tablet-Quelle.
+Im Frontend landen die Abfragen unverändert in `source[media]`; dort entscheidet
+der Browser ohne Bildskript. Im Editor nutzt „Fit“ dieselben Bedingungen über die
+bestehende Container-Vorschau. Die Umwandlung gilt für alle Projekt-CSS-Dateien,
+auch wenn Media Queries direkt in `site.css` stehen. Fehlt im Seitentemplate der
+äußere `<main>`-Rahmen, gelten dessen führende CSS-Selektoren für die Vorschaufläche;
+so bleiben zum Beispiel `main img`-Regeln zur proportionalen Höhe wirksam. `screen`/`only screen` werden dabei entfernt und
+`em`/`rem` auf die initialen 16px umgerechnet, damit Projekt-Schriftgrößen nicht die
+Vorschaugrenzen verschieben.
+
+Ohne Kennzeichnung bleibt die bisherige Erkennung als Übergang bestehen; bevorzugt
+wird `x_responsive.css`, damit Player- oder Lightbox-Regeln nicht die Geräte bestimmen.
+Ein einzelner Breakpoint (auch 768px) gilt als Smartphone-Grenze. Für neue oder
+mehrdeutige Projekte die tatsächlichen Regeln ausdrücklich kennzeichnen.
+Galerie Lattemann: Smartphone bis 768px; Stefan Pohl: Smartphone bis 560px,
+Tablet bis 960px. Die CSS-Bedingungen selbst wurden nicht geändert.
+
+Auch Kurzreferenzen wie `{media:169}` laufen durch die gemeinsame Picture-Ausgabe.
+Explizites `format=original` bleibt die Originaldatei, ebenfalls innerhalb eines
+Picture-Elements. SVG und GIF behalten durchgereichte Attribute, einschließlich
+`alt=""`, `loading="eager"` und `fetchpriority`.
+
+Jede verändernde Crop-Editor-Anfrage sendet die geladene `version` aus `cropState`.
+Der Server sperrt den Mediendatensatz, lädt den aktuellen Stand neu und vergleicht
+die Version innerhalb derselben Transaktion. Veraltete oder fehlende Versionen
+liefern HTTP 409; sie schreiben keine Änderungen. Der Editor behält den lokalen
+Entwurf und fordert zum erneuten Öffnen auf. Auch gleichzeitige Anfragen über zwei
+getrennte Datenbankverbindungen können nicht beide denselben alten Stand speichern.
+
+Prüfungen: `cms/tests/preview-widths.php`, `project-image-queries-ui.mjs`,
+`image-device-fixture.php --check`, `image-editor-gui.mjs` sowie der isolierte
+Datenbanktest `media-crop-conflicts.php` mit `FLUXO_ACL_TEST_CONFIG`.
+
+
+### Release-Abnahme und Übergabe (2026-11-27, GUI 0.6.0)
+
+Der gemeinsame Datei-Editor verwendet Tabs für den Medientyp und File details.
+Tags, Verwendung, technische Angaben, Content-Permissions und Löschen liegen in
+Widgets; Original/Download im Footer des Datei-Widgets. Mobil liegen Werkzeuge
+über dem Bild und Formate darunter. Tabwechsel und stilles Speichern starten die
+Sheet-Animation nicht erneut. Ein kurzer Library-Tap öffnet Aktionen, Halten und
+Loslassen kopiert. Apply verwendet die gemeinsame Ladeanzeige.
+
+`Systopic\System\Auth\ContentAccess` bildet die Content-Gruppen der besitzenden
+Seite beziehungsweise expliziter Datei-Gruppen ab. Die projektweite Einstellung
+Page permissions schaltet diese Prüfung ein. Nicht lesbare Medien bleiben aus
+Picture-, Referenz- und Downloadlink-Ausgaben heraus. Das ersetzt keinen Schutz
+physischer öffentlicher Dateien: vorhandene Originale und Varianten kann der
+Webserver direkt liefern. Vertrauliche Downloads benötigen einen eigenen
+abgesicherten Auslieferungsweg.
+
+Die Bedienungs- und Ausgabe-Referenz liegt im CMS-Paket unter
+`docs/media-editor-and-output.md`, die Suchausgabe unter
+`docs/public-search-output.md`, die lokale Release-Abnahme unter
+`docs/qa/media-search-release-2026-11-27.md`. Die GUI-Version ist von den
+Composer-Paketversionen unabhängig. Vor einem LIVE-Update gehört außerdem die
+Passwortprüfung aus `auth-workflows.md` dazu: standardmäßig mindestens 15 Zeichen
+auf LIVE, sechs auf DEV/STAGING; bereits vorhandene kürzere Passwörter werden auf
+LIVE nicht weiter akzeptiert. Ein erfolgreicher lokaler Login prüft diese
+LIVE-Anforderung deshalb nicht.

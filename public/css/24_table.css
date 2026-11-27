@@ -1,5 +1,5 @@
 /****************************** TABLE ***************************/
-.cms table:not(.octalSelector, .editor table){
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))){
     width: 100%;
     border: none;
     border-spacing: 0;
@@ -8,7 +8,7 @@
     font-size: 0.875rem;
 }
 
-.cms table:not(.octalSelector, .editor table) th{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) th{
     padding: 0.6rem 2rem 0.6rem 0.75rem;
     text-align: left;
     white-space: nowrap;
@@ -21,26 +21,26 @@
     border-bottom: 1px solid var(--cmsLine);
 }
 
-.cms table:not(.octalSelector, .editor table) tbody td{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody td{
     padding: 0.55rem 0.75rem;
     vertical-align: middle;
     border-bottom: 1px solid var(--cmsLine);
 }
 
-.cms table:not(.octalSelector, .editor table) tbody > tr:last-child > td{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody > tr:last-child > td{
     border-bottom: none;
 }
 
-.cms table:not(.octalSelector, .editor table) tbody > tr:hover > td{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody > tr:hover > td{
     background: color-mix(in srgb, var(--cmsHighlightColor) 24%, var(--cmsCanvas));
 }
 
-.cms table:not(.octalSelector, .editor table) tbody > tr:hover > td:first-child{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody > tr:hover > td:first-child{
     box-shadow: inset 3px 0 0 var(--cmsHighlightColor);
 }
 
 /* Dragging draws the yellow line. The row under the pointer is not a hover. */
-body.dragging .cms table:not(.octalSelector, .editor table) tbody > tr:hover > td,
+body.dragging .cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody > tr:hover > td,
 body.dragging .cms .tableScroll.stacked > table > tbody > tr:hover,
 body.dragging .cms .tableScroll.stacked > table > tbody > tr:hover > td{
     background: transparent;
@@ -61,32 +61,32 @@ body.dragging .cms .tableScroll.stacked > table > tbody > tr:hover > td{
     text-overflow: ellipsis;
 }
 
-.cms table:not(.octalSelector, .editor table) tbody td.icons{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody td.icons{
     width: 1%;
     white-space: nowrap;
     vertical-align: middle;
 }
 
-.cms table:not(.octalSelector, .editor table) td.icons ul{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) td.icons ul{
     display: flex;
     justify-content: flex-end;
     gap: 0.4rem;
 }
 
-.cms table:not(.octalSelector, .editor table) td.icons .button{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) td.icons .button{
     margin: 0;
 }
 
-.cms table:not(.octalSelector, .editor table) td.muted{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) td.muted{
     white-space: nowrap;
     color: var(--cmsMuted);
 }
 
-.cms table:not(.octalSelector, .editor table) td.muted span + span{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) td.muted span + span{
     margin-left: 0.4rem;
 }
 
-.cms table:not(.octalSelector, .editor table) input{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) input{
     background: var(--cmsCanvas);
 }
 
@@ -102,17 +102,17 @@ body.dragging .cms .tableScroll.stacked > table > tbody > tr:hover > td{
     font-size: 1rem;
 }
 
-.cms table:not(.octalSelector, .editor table) ul{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) ul{
     white-space: nowrap;
     text-align: right;
 }
 
-.cms table:not(.octalSelector, .editor table) ul li{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) ul li{
     display: inline-block;
     list-style-type: none;
 }
 
-.cms table:not(.octalSelector, .editor table) ul li.seperator{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) ul li.seperator{
     position: relative;
     width: 1px;
     height: 1.5rem;
@@ -202,15 +202,15 @@ body.dragging section.cms{
 }
 
 /* Marker columns - a status dot, a drag grip - as narrow as their mark */
-.cms table:not(.octalSelector, .editor table) :is(th, td):has(> .userStatus, > i[data-drag_type]),
-.cms table:not(.octalSelector, .editor table) th:first-child:empty{
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) :is(th, td):has(> .userStatus, > i[data-drag_type]),
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) th:first-child:empty{
     width: 1%;
     padding-right: 0;
 }
 
 @media (max-width: 1280px), (hover: none){
-    .cms table:not(.octalSelector, .editor table) th,
-    .cms table:not(.octalSelector, .editor table) tbody td{
+    .cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) th,
+    .cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody td{
         padding-inline: 0.5rem;
     }
 }
@@ -505,19 +505,19 @@ div.table .tc{
 
 
 /* Sorting grips are controls, not content: do not inherit the card gutter. */
-.cms table:not(.octalSelector, .editor table) tbody td.pageSettingDrag {
+.cms table:not(.octalSelector, .editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody td.pageSettingDrag {
     padding-inline: .25rem; width: 2rem; min-width: 2rem; max-width: 2rem; text-align: center;
 }
 
 /* Row actions share one quiet appearance across settings and administration. */
-.cms table:not(.editor table) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)) {
+.cms table:not(.editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)) {
     background: transparent;
     color: var(--cmsBrandInk);
 }
-.cms table:not(.editor table) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)):not([disabled], .disabled):is(:hover, :focus-visible) {
+.cms table:not(.editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)):not([disabled], .disabled):is(:hover, :focus-visible) {
     background: var(--cmsHover);
 }
-.cms table:not(.editor table) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)):not([disabled], .disabled):active {
+.cms table:not(.editor table:not(:where(.fileEditor .widget > .tableScroll > table))) tbody .button:not(.submit, .confirm, .active, .selected):where(:not(footer *)):not([disabled], .disabled):active {
     background: color-mix(in srgb, var(--cmsMainColor) 14%, transparent);
 }
 

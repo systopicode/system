@@ -162,7 +162,8 @@ RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^assets/ - [END]
 RewriteRule ^assets/ asset.php [END]
 
-RewriteRule ^robots.txt$ - [L,QSA]
+# The CMS writes robots.txt for this site and environment.
+RewriteRule ^robots\.txt$ index.php [NC,QSA,L]
 # Not files. index.php builds them from the pages as they are now.
 RewriteRule ^sitemap.xml index.php [NC,QSA,L]
 RewriteRule ^llms.txt index.php [NC,QSA,L]

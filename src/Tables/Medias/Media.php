@@ -59,10 +59,15 @@ final class Media
     public static function byNodeId(\Systopic\Db\Scope $scope, int $nodeId): ?self
     {
         $row = \Systopic\System\Queries\MediaNodes\MediaNodes::byNodeIds($scope, [$nodeId])[$nodeId] ?? null;
-        return $row === null ? null : new self($row);
+        if ($row === null) return null;
+        $media = new self($row);
+        return $media->readable ? $media : null;
     }
 
     // ------------------------------------------------------------ the row
+
+    /** Whether this viewer may see the media node. */
+    public bool $readable { get => \Systopic\System\Auth\ContentAccess::mayRead($this->row->node); }
 
     /** The media id (`cms_medias.media_id`) — it names the folders. */
     public int $id { get => (int) $this->row->id; }
@@ -84,7 +89,7 @@ final class Media
     /**
      * The medium in one aspect ratio (`16:9`), or - no ratio - its master:
      *
-     *   <?= $media->getCrop('16:9')->toImgHtml() ?>     <img> with every size, the browser picks
+     *   <?= $media->getCrop('16:9')->toPictureHtml() ?> <picture> with every size, the browser picks
      *   <?= $media->getCrop('16:9')->getUrl(2) ?>       one address, about 2 megapixels
      *
      * Only the ratios of the settings exist; any other is shown in the
@@ -103,7 +108,7 @@ final class Media
     }
 
     /**
-     * `<img>` that fits whatever box the page gives it: the browser's side
+     * `<picture>` that fits whatever box the page gives it: the browser's side
      * picks the ratio nearest to the box and the size the screen needs.
      * The template sizes the element by CSS. See `Picture::toAutoHtml()`.
      *
@@ -120,7 +125,7 @@ final class Media
     public function setFormat(string $format): static
     {
         $copy = clone $this;
-        $copy->format = $this->mimetype === 'image/svg+xml' ? 'original' : $format;
+        $copy->format = in_array($this->mimetype, ['image/svg+xml', 'image/gif'], true) ? 'original' : $format;
         return $copy;
     }
 
@@ -145,6 +150,7 @@ final class Media
     /** The address of this format, bare - to build other names from or to store. */
     public string $url {
         get {
+            if (!$this->readable) return '';
             $fixed = $this->fixed();
             if ($fixed !== null) {
                 return explode('?', $this->getCrop()->variantUrl($fixed['name'], $fixed['type']), 2)[0];
@@ -163,6 +169,7 @@ final class Media
     /** The address to show: with the file time, files are cached as immutable and a new crop needs a new address. */
     public string $src {
         get {
+            if (!$this->readable) return '';
             $fixed = $this->fixed();
             if ($fixed !== null) {
                 return $this->getCrop()->variantUrl($fixed['name'], $fixed['type']);
@@ -181,6 +188,7 @@ final class Media
     /** The still of a video, beside its original (name.mp4 → name.webp) - '' when there is none. */
     public string $poster {
         get {
+            if (!$this->readable) return '';
             if (!str_starts_with((string) $this->mimetype, 'video/')) {
                 return '';
             }
@@ -222,6 +230,7 @@ final class Media
      */
     public function __toString(): string
     {
+        if (!$this->readable) return '';
         $classnames = $this->classNames !== [] ? ' ' . implode(' ', $this->classNames) : '';
         if ($this->mimetype === 'video/mp4') {
             $video = $this->setFormat('original');
@@ -241,7 +250,7 @@ final class Media
      * pixels, a crop of its own - `bild--shareImage.jpg`), for a medium
      * pictures are made of. Null for any other name: an alias.
      *
-     * eturn array{name: string, width: int, height: int, type: string}|null
+     * @return array{name: string, width: int, height: int, type: string}|null
      */
     private function fixed(): ?array
     {
@@ -262,6 +271,10 @@ final class Media
      */
     private function alias(): array
     {
+        $parsed = \Systopic\System\Media\Variants::parse((string) $this->format);
+        if ($parsed !== null && !$parsed['original']) return ['ratio' => $parsed['ratio'], 'megapixels' => $parsed['megapixels']];
+        $ratio = \Systopic\System\Media\Ratio::of(str_replace('by', ':', (string) $this->format));
+        if ($ratio !== null) return ['ratio' => \Systopic\System\Media\Variants::nearestRatio($ratio), 'megapixels' => null];
         $formats = class_exists('mediaFormats') ? \mediaFormats::get() : [];
         return \Systopic\System\Media\Variants::alias(is_array($formats[$this->format] ?? null) ? $formats[$this->format] : ['megapixels' => 1]);
     }

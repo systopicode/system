@@ -114,8 +114,8 @@ function editBlockClass(event) {
 /** "media:293?format=collection" from data-ref-src, set beside the url by Cms\Refs. */
 function editorMediaRef(element) {
 	var ref = (element && (element.getAttribute('data-ref-src') || element.getAttribute('data-ref-href'))) || '';
-	var match = ref.match(/^media:(\d+)(?:\?format=([\w-]+))?/);
-	return match ? {node_id: match[1], format: match[2] || 'original'} : null;
+	var match = ref.match(/^media::?(\d+)(?:[?#]|$)/);
+	return match ? {node_id: match[1], format: new URLSearchParams(ref.split('?')[1] || '').get('format') || 'original', params: new URLSearchParams(ref.split('?')[1] || '')} : null;
 }
 
 /**
@@ -127,7 +127,7 @@ function fixedMediaNodeId(el) {
 	if (!el) {
 		return '';
 	}
-	var urls = [el.getAttribute('src'), el.getAttribute('data-src'), el.getAttribute('poster')];
+	var urls = [el.currentSrc, el.getAttribute('src'), el.getAttribute('data-src'), el.getAttribute('poster')];
 	for (var i = 0; i < urls.length; i++) {
 		var parts = mediaFormatFromUrl(urls[i] || '');
 		if (!parts) {
@@ -165,12 +165,14 @@ function formatImage(event) {
 	if (!id) {
 		return;
 	}
-	// A picture of the page: the image editor (cms: editor/file/image/), at the format it has here.
-	const editorUrl = settings.siteRoot + 'admin/pages/editor/file/image/?target_id=' + id + '&format=' + encodeURIComponent(media ? media.format : mediaFormatOf(el));
-	// The toolbar may already own focus. Keep the actual edited field in
-	// the blur-save flow before opening a dialog that can update the page.
+	// Resolve the editor from the actual medium and displayed crop, after the field's save.
 	(el.closest('.editor[contenteditable="true"]') || document.activeElement?.closest('.editor[contenteditable="true"]'))?.blur();
-	queueMicrotask(() => sys.core.server.onIdle(() => sys.core.server.sendCall({method: 'get'}, editorUrl)));
+	queueMicrotask(() => sys.core.server.onIdle(() => {
+		var call = new sys.core.server.call({method: 'put', ref: 'media:' + id + '?format=' + encodeURIComponent(mediaFormatOf(el))});
+		call.send(settings.siteRoot + 'admin/pages/resolveEditorLink').done(data => {
+			if (data.editorUrl) sys.core.server.sendCall({method: 'get'}, data.editorUrl);
+		});
+	}));
 }
 
 function HTMLeditorHTMLMode(event) {
@@ -195,7 +197,7 @@ function HTMLeditorHTMLMode(event) {
 
 /** var/original/… or var/formats/<format>/… of an image or video of the media library. */
 function mediaFormatParts(el) {
-	var urls = [el.getAttribute('src'), el.getAttribute('data-src'), el.getAttribute('poster')];
+	var urls = [el.currentSrc, el.getAttribute('src'), el.getAttribute('data-src'), el.getAttribute('poster')];
 	for (var i = 0; i < urls.length; i++) {
 		var parts = mediaFormatFromUrl(urls[i] || '');
 		if (parts) return parts;
@@ -205,7 +207,51 @@ function mediaFormatParts(el) {
 
 function mediaFormatFromUrl(src) {
 	var m = String(src).split('?')[0].match(/^(.*\/var\/)(original|formats\/([^\/]+))\/(\d{3}\/\d{2}\/)([^\/]+)$/);
-	return m && {base: m[1], format: m[3] || 'original', folders: m[4], file: m[5]};
+	if (m) return {base: m[1], format: m[3] || 'original', folders: m[4], file: m[5]};
+	m = String(src).split('?')[0].match(/^(.*\/var\/)formats\/(\d{3}\/\d{2}\/)(.+)--([\w.-]+)\.(\w+)$/);
+	return m && {base: m[1], format: m[4], folders: m[2], file: m[3], variant: true};
+}
+
+/** A WYSIWYG occurrence follows the preview, template pictures keep their CSS. */
+function mediaPreviewDevice(el) {
+	if (el?.nodeName !== 'IMG' || !el.closest('.editor[contenteditable="true"]')) return null;
+	var widths = window.editorImageWidths;
+	if (!widths?.desktop) return null;
+	var selected = document.body.dataset.cmsDevice;
+	if (['desktop', 'tablet', 'mobile'].includes(selected) && widths[selected]) return selected;
+	var article = el.closest('article.cmsContent');
+	var fromCss = article && getComputedStyle(article).getPropertyValue('--cms-image-device').trim();
+	if (['desktop', 'tablet', 'mobile'].includes(fromCss)) return fromCss;
+	var width = article?.clientWidth || el.closest('.editor').clientWidth;
+	return widths.mobile && width <= widths.mobile ? 'mobile' : widths.tablet && width <= widths.tablet ? 'tablet' : 'desktop';
+}
+
+/** Preview changes never mark the field dirty; normalize() restores stored dimensions. */
+function applyMediaImageView(el) {
+	var device = mediaPreviewDevice(el), data;
+	try { data = JSON.parse(el.getAttribute('data-ref-image-views') || 'null'); } catch (_) { return; }
+	var view = data?.views[device];
+	if (!view) return;
+	el.removeAttribute('srcset');
+	if (el.getAttribute('src') !== view.src) el.setAttribute('src', view.src);
+	for (var name of ['width', 'height']) if (view[name] > 0 && el.getAttribute(name) !== String(view[name])) el.setAttribute(name, view[name]);
+}
+
+function initMediaImageViews() {
+	var pending, observed = new WeakSet();
+	var refresh = function () {
+		cancelAnimationFrame(pending);
+		pending = requestAnimationFrame(function () {
+			document.querySelectorAll('article.cmsContent').forEach(function (article) {
+				if (!observed.has(article)) { observed.add(article); sizes.observe(article); }
+			});
+			document.querySelectorAll('.editor[contenteditable="true"] img[data-ref-image-views]').forEach(applyMediaImageView);
+		});
+	};
+	var sizes = new ResizeObserver(refresh);
+	new MutationObserver(refresh).observe(document.body, {attributes:true, attributeFilter:['data-cms-device'], childList:true, subtree:true});
+	window.addEventListener('resize', refresh);
+	refresh();
 }
 
 /** The name the format menu shows, for the hover chip. */
@@ -214,16 +260,22 @@ function mediaFormatLabel(el) {
 	var kind = el.nodeName === 'VIDEO' ? 'video' : 'image';
 	var table = (window.editorFormats && editorFormats[kind]) || {};
 	if (table[key]) return table[key];
-	return key === 'original' ? 'Original' : key;
+	if (key === 'original') return kind === 'image' ? 'Master' : 'Original';
+	if (/^(?:master|[\d.]+mp)$/.test(key)) return 'Master';
+	return key.replace(/^[\d.]+mp(?=\d+by)/, '').replace(/(\d+)by(\d+)/, '$1:$2').replace(/^shareImage$/, 'Share image');
 }
 
 function mediaFormatOf(el) {
 	var media = editorMediaRef(el);
-	if (media) {
-		return media.format;
-	}
 	var parts = mediaFormatParts(el);
-	return parts ? parts.format : el.dataset.format || 'original';
+	var format = media && media.format !== 'original' ? media.format : parts ? parts.format : el.dataset.format || 'original';
+	var device = mediaPreviewDevice(el);
+	if (device && media) format = media.params.get(device) || media.params.get('format') || 'master';
+	if (el.nodeName === 'IMG') {
+		if (/^(?:original|master|[\d.]+mp)$/.test(format)) return 'master';
+		return format.replace(/^[\d.]+mp(?=\d+by)/, '').replace(':', 'by');
+	}
+	return format;
 }
 
 /** A missing image format is made by media.php, a missing video format by the project (the original plays meanwhile). */
@@ -231,8 +283,40 @@ function changeMediaFormat(event) {
 	var el = event.data.target;
 	var format = event.data.format;
 	var parts = mediaFormatParts(el);
-	if (!parts || parts.format === format) {
+	if (!parts || mediaFormatOf(el) === format) {
 		return;
+	}
+	if (parts.variant || (el.nodeName === 'IMG' && editorMediaRef(el))) {
+		var id = editorMediaRef(el)?.node_id || el.dataset.node_id || fixedMediaNodeId(el);
+		if (!id) return;
+		var device = mediaPreviewDevice(el);
+		var previousRef = el.getAttribute('data-ref-src');
+		var params = device ? new URLSearchParams(editorMediaRef(el)?.params || '') : new URLSearchParams();
+		if (device) { if (!params.has('format')) params.set('format', 'master'); params.set(device, format); }
+		else params.set('format', format);
+		var ref = 'media:' + id + '?' + params.toString();
+		if (device) el.setAttribute('data-ref-src', ref);
+		var restore = function () {
+			if (device && el.getAttribute('data-ref-src') === ref) {
+				previousRef === null ? el.removeAttribute('data-ref-src') : el.setAttribute('data-ref-src', previousRef);
+			}
+		};
+		var call = new sys.core.server.call({method: 'put', ref: ref, device: device || ''});
+		return call.send(settings.siteRoot + 'admin/pages/resolveEditorLink').done(data => {
+			if (device && el.getAttribute('data-ref-src') !== ref) return;
+			if (!data.url) { restore(); return; }
+			el.removeAttribute('srcset');
+			el.setAttribute('src', data.url);
+			el.dataset.format = format;
+			el.setAttribute('data-ref-src', ref);
+			if (data.imageViews) {
+				if (!el.hasAttribute('data-ref-image-size')) el.setAttribute('data-ref-image-size', JSON.stringify({width:el.getAttribute('width'),height:el.getAttribute('height')}));
+				el.setAttribute('data-ref-image-views', JSON.stringify(data.imageViews));
+				applyMediaImageView(el);
+			}
+			if (window.cmsMediaFormatShow) window.cmsMediaFormatShow(el);
+			wysiwyg.changed(el.closest('[contenteditable="true"]'));
+		}).fail(restore);
 	}
 	var video = el.nodeName === 'VIDEO';
 	if (parts.format === 'original') {

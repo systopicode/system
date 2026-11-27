@@ -88,17 +88,10 @@ class mediaFormats {
         return $label !== '' ? $label : $name;
     }
 
-	/** The image formats an editor may pick, name => label; the system's own are left out. */
+	/** The declared image crops; legacy template aliases are not editor choices. */
 	static function editorImages(): array {
 		$labels = [];
-		foreach (array_diff_key(self::$config, array_flip(self::SYSTEM)) as $name => $format) {
-			if (($format['cms_display'] ?? '') === 'none') {
-				continue;
-			}
-			$size = self::sizeLabel($format);
-			$label = self::label((string) $name, $format);
-			$labels[$name] = $size === '' ? $label : "$label ($size)";
-		}
+		foreach (\Systopic\System\Media\Variants::ratios() as $ratio) $labels[$ratio->suffix] = $ratio->name;
 		return $labels;
 	}
 

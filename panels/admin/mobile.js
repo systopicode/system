@@ -24,6 +24,8 @@ var slidePending = false;
 var slidFor = null;
 var arriveTimer = null;
 var titleHomes = new WeakMap();
+var centeredTabs = new WeakMap();
+var dialogWindows = mobileState.dialogWindows = previousMobile?.dialogWindows || new Map();
 // The address this document was opened with. Only that one may slide in by
 // itself (a reload, a typed or shared URL). A later address came from a tap
 // or from the stored child, and stays on the tree until the row is tapped.
@@ -400,6 +402,19 @@ function syncMobile() {
         if (box.hidden !== hideAccount) box.hidden = hideAccount;
     });
 	syncDialogRoots();
+	// A tab replaces the view of the same window, rather than opening one.
+	var visibleDialogKeys = new Set();
+	root.querySelectorAll('.cmslightbox[data-dialog-key]:not([hidden])').forEach(function (box) {
+		var key = box.dataset.dialogKey;
+		var previous = dialogWindows.get(key);
+		if (previous && previous !== box) {
+			box.setAttribute('data-dialog-continued', '');
+			if (previous.querySelector(':scope > section')?.classList.contains('is-expanded')) box.querySelector(':scope > section')?.classList.add('is-expanded');
+		}
+		dialogWindows.set(key, box);
+		visibleDialogKeys.add(key);
+	});
+	for (var key of dialogWindows.keys()) if (!visibleDialogKeys.has(key)) dialogWindows.delete(key);
 	var pylon = windowNode('base');
 	var content = windowNode('edit');
 	for (var [kind, entry] of pageBoxes) {
@@ -639,7 +654,7 @@ function syncMobile() {
 	var dialogs = [...document.querySelectorAll('.cmslightbox')].filter(function (box) { return !box.hidden && box.getClientRects().length > 0; });
 	root.classList.toggle('cmsPhoneDialogOpen', matchMedia('(max-width:767px)').matches && dialogs.length > 0);
 	dialogs.forEach(function (box, index) {
-		box.classList.toggle('cmsNestedDialog', (index > 0 && !box.matches('[data-mobile-dialog=sheet]')) || box.matches('.upload, .fileEditor, .mediaGroupHelp, .qrZoom, [id^=userMailPreview], [data-mobile-dialog=static]'));
+		box.classList.toggle('cmsNestedDialog', !box.matches('[data-mobile-dialog=sheet]') && (index > 0 || box.matches('.upload, .fileEditor, .mediaGroupHelp, .qrZoom, [id^=userMailPreview], [data-mobile-dialog=static]')));
 		box.style.setProperty('--cmsDialogLevel', index);
 	});
 	document.querySelectorAll('.cmslightbox > section').forEach(function (section) {
@@ -661,15 +676,19 @@ function syncMobile() {
 	});
 	if (mobileObserver) mobileObserver.disconnect();
 	placeTitle(content);
-	if (mobileObserver) mobileObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open']});
+	if (mobileObserver) mobileObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'aria-selected']});
 	document.querySelectorAll('.cmslightbox .tabmenu .active, .cmslightbox .tabs .active, .cmslightbox [role=tab][aria-selected=true]').forEach(function (tab) {
 		if (!mobile.matches) return;
+		var rail = tab.closest('.tabmenu, .tabs, [role=tablist]') || tab.parentElement;
+		var previous = centeredTabs.get(rail);
+		if (!rail.clientWidth || (previous?.tab === tab && previous.width === rail.clientWidth)) return;
+		centeredTabs.set(rail, {tab:tab, width:rail.clientWidth});
 		requestAnimationFrame(function () {
 			if (!tab.isConnected) return;
-			var rail = tab.closest('.tabmenu, .tabs, [role=tablist]') || tab.parentElement;
 			var rect = tab.getBoundingClientRect(), bounds = rail.getBoundingClientRect();
-			var delta = rect.left < bounds.left + 8 ? rect.left - bounds.left - 8 : rect.right > bounds.right - 8 ? rect.right - bounds.right + 8 : 0;
-			if (Math.abs(delta) > 1) rail.scrollTo({left:rail.scrollLeft + delta, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'});
+			var left = rail.scrollLeft + rect.left + rect.width/2 - bounds.left - bounds.width/2;
+			left = Math.max(0, Math.min(rail.scrollWidth - rail.clientWidth, left));
+			if (Math.abs(left - rail.scrollLeft) > 1) rail.scrollTo({left:left, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'});
 		});
 	});
 	// Let scrolling content pass beneath the existing header (and its tab rail).
@@ -924,6 +943,26 @@ function shutSheet(sheet) {
 	if (dismissing) return;
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
 	var lightbox = sheet.closest && sheet.closest('.cmslightbox');
+	function restore() {
+		sheet.style.removeProperty('transition');
+		sheet.style.removeProperty('transform');
+		if (lightbox) {
+			lightbox.style.removeProperty('transition');
+			lightbox.style.removeProperty('background');
+			lightbox.style.removeProperty('--cmsGlassFade');
+		} else if (backdrop) backdrop.style.removeProperty('opacity');
+	}
+	var scope = lightbox || sheet;
+	if (window.cmsFeedback?.hasChanges(scope)) {
+		restore();
+		window.cmsFeedback.navigate(function () { shutSheet(sheet); }, scope);
+		return;
+	}
+	// Ask the same guards as the Close control before moving the window away.
+	if (!scope.dispatchEvent(new CustomEvent('cms:beforeclose', {bubbles:true, cancelable:true}))) {
+		restore();
+		return;
+	}
 	function finish() {
 		dismissing = false;
 		sheetMotion = null;
@@ -999,7 +1038,7 @@ document.addEventListener('pointerdown', function (event) {
     var phoneHeader = matchMedia('(max-width:767px)').matches;
 	if (bar) {
         if (activeWindow === 'menu' || root.classList.contains('dragging')) return;
-        if (!phoneHeader && (event.target.closest('button, a, input, select, textarea, [contenteditable="plaintext-only"], .cmsPageTools') || !event.target.closest('.cmsMobileGrip'))) return;
+        if (event.target.closest('button, a, input, select, textarea, [contenteditable="plaintext-only"], .cmsPageTools') || !event.target.closest('.cmsMobileGrip')) return;
 		sheet = bar.parentElement;
 	} else if (mobile.matches && event.target.closest?.('.cmslightbox > section > .cmsMobileGrip')) {
 		sheet = event.target.closest('.cmslightbox > section');
@@ -1012,7 +1051,9 @@ document.addEventListener('pointerdown', function (event) {
 		bar = menu;
 		event.preventDefault();
 	}
-	if (!mobile.matches || !sheet || !bar) return;
+	if (!sheet || !bar) return;
+	// A large landscape tablet can use the desktop shell while its image editor is a sheet.
+	if (!mobile.matches && !(sheet.parentElement.matches('.fileEditor[data-mobile-dialog=sheet]') && matchMedia('(pointer:coarse) and (max-width:1400px)').matches)) return;
 	var startY = event.clientY;
     var startX = event.clientX;
     var tracking = !phoneHeader;
@@ -1193,13 +1234,13 @@ var mobileFrame = 0;
 var phoneLayout = matchMedia('(max-width:767px)');
 phoneLayout.addEventListener('change', syncMobile, {signal: mobileEvents.signal});
 var mobileObserver = new MutationObserver(function (records) {
-    records = records.filter(function (record) { return record.type !== 'attributes' || record.target.matches('.cmslightbox'); });
+    records = records.filter(function (record) { return record.type !== 'attributes' || record.attributeName === 'aria-selected' || record.target.matches('.cmslightbox'); });
     if (!records.length) return;
     if (!phoneLayout.matches) { syncMobile(); return; }
     if (records.every(record => record.target.nodeType === 1 && record.target.closest('[contenteditable]'))) return;
     if (!mobileFrame) mobileFrame = requestAnimationFrame(function () { mobileFrame = 0; syncMobile(); });
 });
-mobileObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open']});
+mobileObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'aria-selected']});
 mobileState.destroy = function () { for (var [box, home] of dialogHomes) restoreDialog(box, home); for (var kind of pageBoxes.keys()) closePageBox(kind); mobileEvents.abort(); mobileObserver.disconnect(); cancelAnimationFrame(mobileFrame); clearTimeout(arriveTimer); };
 mobileState.sync = syncMobile;
 syncMobile();

@@ -176,6 +176,7 @@ right-from-line,Tabler Outline,logout,
 right-to-bracket,Tabler Outline,login-2,
 rotate,Tabler Outline,rotate,
 rotate-left,Tabler Outline,rotate-2,
+rotate-rectangle,Tabler Outline,rotate-rectangle,
 rotate-right,Tabler Outline,rotate-clockwise-2,
 route,Tabler Outline,route,
 scan-face,Tabler Outline,user-scan,
@@ -228,6 +229,7 @@ volume-slash,Tabler Outline,volume-off,
 wrench,Tabler Outline,tool,
 xmark,Tabler Outline,x,
 xmark-large,Tabler Outline,x,
+zoom-scan,Tabler Outline,zoom-scan,
 address-book,Phosphor Duotone,address-book,primary/secondary masks
 box-archive,Phosphor Duotone,archive,primary/secondary masks
 calendar-days,Phosphor Duotone,calendar-dots,primary/secondary masks

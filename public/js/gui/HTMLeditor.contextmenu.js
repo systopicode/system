@@ -142,10 +142,7 @@ function initContenteditableContextMenus() {
 		if (fixed && fixedMediaNodeId(fixed)) {
 			e.preventDefault();
 			e.stopPropagation();
-			if (editorPointer === 'touch') {
-				openFixed(fixed, pointOf(e));
-			}
-			return;
+			return openFixed(fixed, pointOf(e));
 		}
 		var editor = editorPointer === 'touch' && wysiwygOf(e.target);
 		if (!editor) {
@@ -202,12 +199,7 @@ function initContenteditableContextMenus() {
 			return;
 		}
 		var fixed = fixedMediaOf(e.target);
-		if (fixed) {
-			var fixedPoint = pointOf(e);
-			return setTimeout(function () {
-				openFixed(fixed, fixedPoint);
-			});
-		}
+		if (fixed) return; // The click opens this bar for mouse, keyboard and touch alike.
 		if (!downInEditor) {
 			return;
 		}
@@ -293,7 +285,7 @@ var wysiwygOf = function (node) {
  * cover, the picture underneath is the one to edit.
  */
 var fixedMediaOf = function (node) {
-	var el = node && node.closest && node.closest('img, video');
+	var el = node && node.closest && (node.closest('img, video') || node.closest('a')?.querySelector('img, video'));
 	if (el && !wysiwygOf(el) && el.closest('article.cmsContent')) {
 		return el;
 	}
@@ -399,9 +391,14 @@ var visibleArea = function (node) {
 		: {top: 0, left: 0, bottom: window.innerHeight, right: document.documentElement.clientWidth};
 	for (var el = node && node.parentElement; el && el !== document.body; el = el.parentElement) {
 		var style = getComputedStyle(el);
-		if (/auto|scroll/.test(style.overflowY + style.overflowX)) {
-			var box = el.getBoundingClientRect();
-			area = {top: Math.max(area.top, box.top), left: Math.max(area.left, box.left), bottom: Math.min(area.bottom, box.bottom), right: Math.min(area.right, box.right)};
+		var box = el.getBoundingClientRect();
+		if (/auto|scroll|hidden|clip/.test(style.overflowX)) {
+			area.left = Math.max(area.left, box.left);
+			area.right = Math.min(area.right, box.right);
+		}
+		if (/auto|scroll|hidden|clip/.test(style.overflowY)) {
+			area.top = Math.max(area.top, box.top);
+			area.bottom = Math.min(area.bottom, box.bottom);
 		}
 	}
 	return area;
@@ -608,16 +605,16 @@ function initMediaFormatChip() {
 			chip.hidden = true;
 			return;
 		}
-		var preview = el.closest('article.cmsContent');
-		if (preview) {
-			var bounds = preview.closest('.cmsPreview')?.getBoundingClientRect() || preview.getBoundingClientRect();
-			var headerBottom = document.querySelector('.pageHead')?.getBoundingClientRect().bottom || 0;
-			if (rect.top < Math.max(0, bounds.top, headerBottom) || rect.bottom <= bounds.top) { chip.hidden = true; return; }
-		}
+		var area = visibleArea(el);
+		var headerBottom = document.querySelector('.pageHead')?.getBoundingClientRect().bottom || 0;
+		var left = Math.max(rect.left, area.left), right = Math.min(rect.right, area.right);
+		var top = Math.max(rect.top, area.top, headerBottom), bottom = Math.min(rect.bottom, area.bottom);
 		chip.textContent = mediaFormatLabel(el);
+		chip.style.maxWidth = Math.max(0, right - left - 8) + 'px';
 		chip.hidden = false;
-		chip.style.left = Math.max(4, rect.right - chip.offsetWidth - 4) + 'px';
-		chip.style.top = Math.max(4, rect.top + 4) + 'px';
+		if (right - left < chip.offsetWidth + 8 || bottom - top < chip.offsetHeight + 8) { chip.hidden = true; return; }
+		chip.style.left = Math.max(left + 4, right - chip.offsetWidth - 4) + 'px';
+		chip.style.top = (top + 4) + 'px';
 	};
 	var show = function (el) {
 		if (!el || !el.isConnected) return;
@@ -658,15 +655,19 @@ function initMediaFormatChip() {
 		var el = mediaOf(e.target);
 		el ? show(el) : hide();
 	}, true);
-	document.addEventListener('scroll', function () {
+	var update = function () {
 		if (current && current.isConnected) place(current);
 		else chip.hidden = true;
-	}, true);
+	};
+	document.addEventListener('scroll', update, true);
+	window.addEventListener('resize', update);
+	window.visualViewport?.addEventListener('resize', update);
 }
 
 $(function () {
 	initContenteditableContextMenus();
 	initMediaFormatChip();
+	if (typeof initMediaImageViews === 'function') initMediaImageViews();
 	$('body').on('click', function (e) {
 		if (!$(e.target).closest('body.cms div.mmlContent ul li').length) {
 			$('body.cms div.mmlContent ul li').removeClass('selected');

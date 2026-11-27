@@ -207,6 +207,15 @@ foreach (\Systopic\System\Sys\Packages::frontends() as $_frontend) {
 	}
 }
 unset($_frontend, $_early);
+// A project without a frontend package keeps its static robots file.
+if (trim(app::request()->rawpath, '/') === 'robots.txt') {
+    $robotsFile = (string) fs::$siteRoot . 'robots.txt';
+    if (is_file(fs::toNative($robotsFile))) {
+        header('Content-Type: text/plain; charset=utf-8');
+        readfile(fs::toNative($robotsFile));
+        exit;
+    }
+}
 if (count(app::request()->modulePath) > 0) {
 	switch (app::request()->modulePath[0]) {
 		case 'var':

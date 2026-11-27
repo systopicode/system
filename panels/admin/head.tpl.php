@@ -212,10 +212,9 @@
 	 * select that article. Fonts and keyframes are emitted outside @scope.
 	 * System overrides have a separate layer and keep their existing scope.
 	 *
-	 * Not scoped either: x_responsive.css. Its media queries would measure
-	 * the BROWSER window, not the preview pane, so the preview would claim
-	 * mobile on a narrow window and desktop on a wide one - neither being
-	 * what the visitor sees. Responsive css stays on the site.
+	 * Size queries in every project stylesheet measure the preview pane
+	 * through the same named container. x_responsive.css is emitted last
+	 * so its overrides retain their public ordering.
 	 */
 	$projectCss = \Systopic\System\Sys\Theme::projectStylesheet();
 	if ($projectCss !== null) {
@@ -225,7 +224,7 @@
 		fs::$siteRoot . 'css/',
 		'article.cmsContent',
 		'preview',
-		['system_overrides.css', 'cms_overrides.css', 'pages_overrides.css', 'fonts.css', 'animate.css', 'x_responsive.css'],
+		['system_overrides.css', 'cms_overrides.css', 'pages_overrides.css', 'animate.css', 'x_responsive.css'],
 		limit: '.cmsOwn',
 		preview: true,
 	);
@@ -383,7 +382,11 @@
 		var contextMenusConfig = <?= '{}' //json_encode($contextMenus)                                    ?>;
 		var settings = <?= json_encode(client::$jsSettings) ?>;
 		var editorFormats = <?= json_encode(['image' => mediaFormats::editorImages(), 'video' => mediaFormats::editorVideos()], JSON_UNESCAPED_UNICODE | JSON_FORCE_OBJECT) ?>;
+		var editorImageWidths = <?= json_encode(class_exists(\Systopic\Cms\Pages\PreviewWidths::class) ? \Systopic\Cms\Pages\PreviewWidths::of(fs::$siteRoot . 'css') : null) ?>;
 	</script>
+	<?php if (class_exists(\Systopic\Cms\Pages\PreviewWidths::class)) { ?>
+		<style><?= fsLoader::previewResponsiveCss(\Systopic\Cms\Pages\PreviewWidths::previewCss(fs::$siteRoot . 'css')) ?></style>
+	<?php } ?>
 
 	<!-- +-+-+-+-+-+-+-+-+-+ CMS JS -+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-->
 	<?php

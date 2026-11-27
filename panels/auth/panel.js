@@ -3,7 +3,7 @@
     // The shared auth card can request this asset from more than one render layer.
     if (window.fluxoAuthNavigationBound) return;
     window.fluxoAuthNavigationBound = true;
-    const setup = {info: 'CMS authentication', route: 'panels.admin.auth', extends: 'classes.panelNode'};
+    const setup = {info: 'CMS authentication', route: 'panels.auth', extends: 'classes.panelNode'};
     let deviceCodeTimer = null;
     let authSlide = null;
     let resetEmail = '';

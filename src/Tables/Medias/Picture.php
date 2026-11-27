@@ -13,7 +13,7 @@ use Systopic\System\Queries\MediaCrops\CropSet;
  * A medium in one ratio, as a page shows it - what `$media->getCrop('16:9')`
  * hands out. The master when no ratio is given.
  *
- *   <?= $media->getCrop('16:9')->toImgHtml() ?>
+ *   <?= $media->getCrop('16:9')->toPictureHtml() ?>
  *   <?= $media->getCrop('16:9')->toPictureHtml(['(max-width: 600px)' => '1:1']) ?>
  *   <?= $media->getCrop('16:9')->getUrl(2) ?>
  *
@@ -22,10 +22,9 @@ use Systopic\System\Queries\MediaCrops\CropSet;
  * browser takes the one that fits the box and the screen's real pixels. A
  * file that is not there yet is made on its first request.
  *
- * **A picture whose files are still to be made shows a preview**: the small
- * master every medium has from the start, cut to the crop by CSS. The page's
- * loader (`public/js/core/media.js`) then asks for the real files - the
- * visible pictures first, a few at a time - and puts them in.
+ * Real src/srcset addresses are emitted even before their files exist. The
+ * browser can choose and load a variant without JavaScript; the server makes
+ * a missing variant when requested. Native lazy loading defers offscreen images.
  *
  * Every address carries the medium's version (`?v=`): finished files are
  * cached by browsers for a year, and a new crop has to be a new address.
@@ -64,6 +63,7 @@ final class Picture
      */
     public function getUrl(?float $megapixels = null, string $type = 'webp'): string
     {
+        if (!\Systopic\System\Auth\ContentAccess::mayRead($this->set->media->node)) return '';
         if (!$this->cut) {
             return $this->originalUrl();
         }
@@ -81,6 +81,7 @@ final class Picture
      */
     public function sources(string $type = 'webp'): array
     {
+        if (!\Systopic\System\Auth\ContentAccess::mayRead($this->set->media->node)) return [];
         $own = $this->own();
         if (!$this->cut) {
             return [];
@@ -121,27 +122,33 @@ final class Picture
     }
 
     /**
-     * `<img>` with every size in `srcset`.
+     * Compatibility entry point; emits the same `<picture>` as toPictureHtml().
      *
-     * @param array<string, string|null> $attributes more attributes, or other values for
-     *        `alt`, `class`, `sizes`, `loading` (null leaves one out). `sizes` is where a
-     *        template that knows its layout says so (`(min-width: 900px) 50vw, 100vw`);
-     *        without it the browser measures the box itself (`auto`).
+     * @deprecated Use toPictureHtml([], $attributes).
+     * @param array<string, string|null> $attributes attributes of the contained img
      */
     public function toImgHtml(array $attributes = []): string
     {
-        return self::tag('img', $this->imgAttributes($attributes));
+        if (\function_exists('p')) {
+            \p(__METHOD__ . ' is deprecated; use toPictureHtml([], $attributes).');
+        }
+        return $this->toPictureHtml([], $attributes);
     }
 
     /**
-     * `<picture>`: this ratio by default, another one where a media query
-     * matches - a square on a phone, the wide crop on a desk.
+     * The image output: always `<picture>` with one responsive `<img>`,
+     * including when no alternative crops are requested. A media query may
+     * choose another crop - a square on a phone, the wide crop on a desk.
      *
      * @param array<string, string> $byMedia media query => ratio, first match wins
-     * @param array<string, string|null> $attributes as in `toImgHtml()`
+     * @param array<string, string|null> $attributes attributes of the contained img:
+     *        alt, class, sizes, loading (null leaves one out). A template with
+     *        known column widths supplies sizes; otherwise the browser measures
+     *        the image itself (auto, with 100vw as the fallback).
      */
     public function toPictureHtml(array $byMedia = [], array $attributes = []): string
     {
+        if (!\Systopic\System\Auth\ContentAccess::mayRead($this->set->media->node)) return '';
         $html = '<picture>';
         foreach ($byMedia as $query => $ratio) {
             $other = new self($this->set, Variants::ratio((string) $ratio) ?? (Ratio::of((string) $ratio) === null ? null : Variants::nearestRatio(Ratio::of((string) $ratio))));
@@ -161,23 +168,24 @@ final class Picture
     }
 
     /**
-     * `<img>` without a ratio of its own: **the box decides.** The template
+     * `<picture>` without a ratio of its own: **the box decides.** The template
      * gives the element a size by CSS; the page's loader measures it, takes
      * the declared ratio nearest to the box and the size the screen needs.
-     * Until then, and without a script, it shows the small master, filling
-     * the box (`object-fit: cover`).
+     * Until then, and without a script, the master has its native srcset,
+     * filling the box (`object-fit: cover`).
      *
-     * The picture starts only after the script ran - for the main picture of
-     * a page, name the ratio (`toImgHtml()`).
+     * The container-specific crop starts after the script ran. For the main
+     * picture of a page, name its ratio (`toPictureHtml()`).
      *
      * @param array<string, string|null> $attributes `alt`, `class`, `style` ...
      */
     public function toAutoHtml(array $attributes = []): string
     {
+        if (!\Systopic\System\Auth\ContentAccess::mayRead($this->set->media->node)) return '';
         $media = $this->set->media;
         $master = new self($this->set);
         if (!$this->cut || $master->own() === null) {
-            return $master->toImgHtml($attributes);
+            return $master->toPictureHtml([], $attributes);
         }
         $ratios = [];
         foreach (Variants::ratios() as $ratio) {
@@ -191,11 +199,8 @@ final class Picture
             'sizes' => Variants::sizes(),
             'ratios' => $ratios,
         ];
-        return self::tag('img', array_replace([
-            'src' => $master->address(Variants::suffix(null, Variants::smallest()), 'webp'),
+        return $master->toPictureHtml([], array_replace($attributes, [
             'data-media-auto' => (string) json_encode($data, JSON_UNESCAPED_SLASHES),
-            'alt' => (string) $media->label,
-        ], $attributes, [
             'class' => trim('media-auto ' . ($attributes['class'] ?? '')),
             'style' => trim('object-fit:cover;' . ($attributes['style'] ?? '')),
         ]));
@@ -208,6 +213,7 @@ final class Picture
      */
     public function variantUrl(string $suffix, string $type = 'webp'): string
     {
+        if (!\Systopic\System\Auth\ContentAccess::mayRead($this->set->media->node)) return '';
         return $this->address($suffix, $type);
     }
 
@@ -226,23 +232,10 @@ final class Picture
         $class = trim(($this->ratio === null ? 'master' : 'ratio-' . $this->ratio->suffix) . ' ' . ($attributes['class'] ?? ''));
         $sources = $this->sources();
         if ($sources === []) {
-            return ['src' => $this->originalUrl(), 'alt' => (string) $media->label, 'class' => $class] + ['loading' => 'lazy'] + $attributes;
+            return array_replace(['src' => $this->originalUrl(), 'alt' => (string) $media->label, 'loading' => 'lazy'], $attributes, ['class' => $class]);
         }
         $fallback = $this->fallback($sources);
         $srcset = count($sources) > 1 || $sources[0]['width'] > 0 ? self::srcset($sources) : null;
-        if (!$fallback['made'] && $this->own() !== null) {
-            // Still to be made: the preview now, the real addresses for the loader.
-            [$width, $height] = $this->own();
-            return array_replace([
-                'src' => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 $width $height'/%3E",
-                'data-media-src' => $fallback['url'],
-                'data-media-srcset' => $srcset,
-                'sizes' => 'auto, 100vw',
-                'width' => (string) $width,
-                'height' => (string) $height,
-                'alt' => (string) $media->label,
-            ], $attributes, ['class' => $class, 'style' => trim($this->previewStyle() . ($attributes['style'] ?? '')) ?: null]);
-        }
         return array_replace([
             'src' => $fallback['url'],
             'srcset' => $srcset,
@@ -314,35 +307,6 @@ final class Picture
         $id = (int) $media->id;
         self::$files[$id] ??= Files::variants($id);
         return isset(self::$files[$id][Files::variantName((string) $media->filename, $suffix, $type)]);
-    }
-
-    /**
-     * The preview as a background: the small master, moved and sized so
-     * that the box shows the crop. Nothing is rendered for it. Empty when
-     * the small master is not there either - the loader asks for it first.
-     */
-    private function previewStyle(): string
-    {
-        $suffix = Variants::suffix(null, Variants::smallest());
-        if (!$this->made($suffix, 'webp') || $this->master === null) {
-            return '';
-        }
-        $rect = $this->ratio === null
-            ? ['x' => 0.0, 'y' => 0.0, 'w' => 1.0, 'h' => 1.0]
-            : $this->set->cropIn($this->ratio, $this->master[0], $this->master[1])->rect($this->master[0], $this->master[1]);
-        // background-position in percent places the picture by its free room: x / (1 - w).
-        $place = static fn(float $start, float $length): float => abs(1 - $length) < 1e-9 ? 50.0 : $start / (1 - $length) * 100;
-        return sprintf(
-            "background:url('%s') %s%% %s%% / %s%% %s%% no-repeat;",
-            $this->address($suffix, 'webp'),
-            self::number($place($rect['x'], $rect['w'])), self::number($place($rect['y'], $rect['h'])),
-            self::number(100 / $rect['w']), self::number(100 / $rect['h']),
-        );
-    }
-
-    private static function number(float $value): string
-    {
-        return rtrim(rtrim(number_format($value, 3, '.', ''), '0'), '.');
     }
 
     private function originalUrl(): string

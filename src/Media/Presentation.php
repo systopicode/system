@@ -44,8 +44,9 @@ final class Presentation
             };
         }
         return match (true) {
-            in_array($mime, ['image/png', 'image/jpg', 'image/jpeg', 'image/gif', 'image/webp'], true) => 'image',
+            in_array($mime, ['image/png', 'image/jpg', 'image/jpeg', 'image/webp'], true) => 'image',
             in_array($mime, ['image/svg', 'image/svg+xml'], true) => 'svg',
+            $mime === 'image/gif' => 'gif',
             $type === 'sketchup' || str_contains($mime, 'sketchup') || $ending === 'skp' => 'sketchup',
             $mime === 'video/mp4' => 'video',
             $mime === 'video/webm' => 'webm',
@@ -63,7 +64,9 @@ final class Presentation
     public static function editorPath(int $nodeId, ?string $mime, string $filename = '', string $type = '', string $format = ''): string
     {
         $kind = self::editorKind($mime, $filename, $type);
-        return 'editor/file/' . (in_array($kind, self::EDITOR_PANELS, true) ? $kind . '/' : '') . '?target_id=' . $nodeId
+        $tab = $kind === 'image' && $format !== ''
+            ? (Variants::format($format) !== null ? 'formats/' : (Variants::editorRatio($format) !== null ? 'crops/' : 'master/')) : '';
+        return 'editor/file/' . (in_array($kind, self::EDITOR_PANELS, true) ? $kind . '/' . $tab : '') . '?target_id=' . $nodeId
             . ($format !== '' ? '&format=' . rawurlencode($format) : '');
     }
 

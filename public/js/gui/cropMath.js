@@ -50,6 +50,17 @@
 
 	math.value = ratio => ratio.w / ratio.h;
 
+	/** Display only: the same short fractions and two-decimal fallback as mediaFormats::ratioLabel(). */
+	math.ratioLabel = function (ratio) {
+		const value = math.value(ratio);
+		for (let h = 1; h <= 16; h++) {
+			const w = Math.round(value * h);
+			if (w > 0 && Math.abs(w / h - value) < .002) return w + ':' + h;
+		}
+		return String(Math.round(value * 100) / 100) + ':1';
+	};
+
+
 	/** -1, 0, 1 by width over height, exactly. */
 	math.compare = (a, b) => Math.sign(a.w * b.h - b.w * a.h);
 

@@ -6,7 +6,6 @@ namespace Systopic\System\Media;
 
 use Systopic\System\Queries\MediaCrops\CropSet;
 use Systopic\System\Tables\Medias\Files;
-use Systopic\System\Tables\Medias\Media;
 use Systopic\System\Tables\Medias\Picture;
 
 /**
@@ -19,8 +18,6 @@ use Systopic\System\Tables\Medias\Picture;
  *            size the picture has not the pixels for is made in its own
  *            pixels (`note`)
  *   fixed    the fixed formats (shareImage), exact pixels
- *   names    the format names templates ask for (setFormat('fullWidth'),
- *            the system's mmlThumb, portrait …) and the variant each one is
  *   original the file as it was uploaded (var/original/) - no variant
  *   others   files in the folder none of these is - left from before
  *
@@ -89,24 +86,7 @@ final class VariantList
 
         // The editor's copy of the original (--original.webp) is no format: not listed, and no "other file" either.
         $listed[Files::variantName($filename, 'original', 'webp')] = true;
-        $names = [];
-        $file = new Media($media);
-        foreach (class_exists('mediaFormats') ? \mediaFormats::get() : [] as $name => $config) {
-            if (!is_string($name) || $name === Variants::MASTER || Variants::format($name) !== null) {
-                continue;
-            }
-            $named = $file->setFormat($name);
-            $path = (string) $named->path;
-            $made = is_file($path);
-            $counts['all']++;
-            $counts['made'] += $made ? 1 : 0;
-            $base = basename(explode('?', (string) $named->url, 2)[0]);
-            // the variant the name is: the part of the file name after the stem (5mp1by1)
-            $variant = str_contains($base, '--') ? (string) preg_replace('~^.*--|\.[a-z]+$~', '', $base) : 'the original';
-            $names[] = ['name' => $name, 'file' => $base, 'url' => (string) $named->src, 'width' => 0, 'height' => 0,
-                'made' => $made, 'bytes' => $made ? (int) filesize($path) : 0,
-                'note' => (in_array($name, \mediaFormats::SYSTEM, true) ? 'system' : 'format name') . ': ' . $variant];
-        }
+        $names = []; // Compatibility aliases are not additional image variants.
 
         $others = [];
         foreach ($files as $name => $time) {

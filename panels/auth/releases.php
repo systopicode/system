@@ -8,6 +8,28 @@
  * @return array<string, array{date: string, new?: list<string>, fixed?: list<string>}>
  */
 return [
+    '0.6.0' => [
+        'date' => '2026-11-27',
+        'new' => [
+            'Images, videos and files share editor tabs and File details, with tags, usage, technical details and permissions.',
+            'Video & poster selects a video size and creates a poster from the current frame.',
+            'Use page permissions can inherit the owning page’s content groups. With Page permissions enabled, unreadable media is omitted from site output.',
+            'Images in the text editor can use a different crop for each configured phone, tablet and desktop view.',
+            'Search and AI checks inspect the first HTML response as an anonymous visitor.',
+        ],
+        'fixed' => [
+            'The sign-in card uses its current panel path, avoiding an empty admin branch on login and help pages.',
+            'On phones, image tools sit in a horizontal row above the image and formats below it. Two fingers zoom and rotate; the window closes from its top grip.',
+            'Editor tabs scroll horizontally, keep the selection visible and no longer repeat the slide-in animation when changing tabs.',
+            'Canceling Close keeps unsaved changes and the editor backdrop together. Apply uses the shared loading indicator.',
+            'Permission changes save quietly. Selected permission groups have white text in File details and the sidebar.',
+            'A short touch in Media Library opens the actions; holding and releasing copies the file. Edit also works from the compact library, share images and referenced formats.',
+            'Animated GIFs retain their animation on the site and use a still thumbnail in Media Library.',
+            'Original videos keep their aspect ratio. Missing video sizes and posters show an empty state instead of an endless loading indicator.',
+            'Tags have space between them and inset group dividers. File detail cards align by row and keep their actions at the bottom.',
+            'LIVE sign-in enforces the configured password minimum, 15 characters by default. Existing shorter passwords must be reset; DEV and STAGING default to six.',
+        ],
+    ],
     '0.5.7' => [
         'date' => '2026-11-01',
         'new' => [

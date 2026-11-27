@@ -67,11 +67,14 @@ function HTMLeditorRightClick(clicktype, event, elements) {
 	var removeMedia = {clear: cmd('Remove from page', 'trash', 'removeImageFromHTMLeditor', {sep: true})};
 	var formatMenu = function (kind, usable) {
 		var current = mediaFormatOf(target);
-		var subs = {original: sub('Original', 'changeMediaFormat', {target: target, format: 'original'}, current === 'original')};
+		var base = kind === 'image' ? 'master' : 'original';
+		var subs = {[base]: sub(kind === 'image' ? 'Master' : 'Original', 'changeMediaFormat', {target: target, format: base}, current === base)};
 		$.each(editorFormats[kind], function (name, label) {
 			subs[name] = sub(label, 'changeMediaFormat', {target: target, format: name}, current === name);
 		});
-		return {title: 'Format', className: 'cmsIcon cmsIcon-' + (kind === 'video' ? 'film' : 'image'), active: usable && Object.keys(subs).length > 1, subs: subs};
+		var device = kind === 'image' && mediaPreviewDevice(target);
+		var label = device ? 'Aspect ratio · ' + ({desktop:'Desktop',tablet:'Tablet',mobile:'Smartphone'}[device]) : 'Aspect ratio';
+		return {title: kind === 'image' ? label : 'Format', className: 'cmsIcon cmsIcon-' + (kind === 'video' ? 'film' : 'image'), active: usable && Object.keys(subs).length > 1, subs: subs};
 	};
 	var toggleAttr = function (attr, title, icon) {
 		var on = target.hasAttribute(attr);

@@ -116,10 +116,10 @@ class fsFileOperator_ffmpeg extends fsFileOperator {
 			$command[] = '-s';
 			$command[] = ((int) $this->width) . 'x' . ((int) $this->height);
 		} elseif ($this->megapixels) {
-			// to the megapixels, up or down, aspect kept: w = sqrt(px * iw / ih)
+			// At most the requested megapixels; a preview never enlarges the source.
 			$pixels = (int) round($this->megapixels * 1e6);
 			$command[] = '-vf';
-			$command[] = "scale=w=round(sqrt($pixels*iw/ih)):h=-1:flags=lanczos";
+			$command[] = "scale=w=min(iw\\,round(sqrt($pixels*iw/ih))):h=-1:flags=lanczos";
 			$width = (int) ($this->file->mediainfo->width ?: 0);
 			$height = (int) ($this->file->mediainfo->height ?: 0);
 			$this->sourceSize = $width && $height ? [$width, $height] : null;

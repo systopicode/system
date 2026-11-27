@@ -73,7 +73,7 @@ try {
     // ------------------------------------------------ a finished picture
     $make('bild--1mp16by9.webp', 'bild--1mp.webp', 'bild--1mp1by1.webp', 'bild--1mp4by3.webp');
     $html = $wide->toImgHtml();
-    check('an <img> with a fallback of about one megapixel', str_starts_with($html, '<img ') && $attr($html, 'src') === "/site/var/formats/000/42/bild--1mp16by9.webp?v=$v");
+    check('the compatibility call emits picture with a responsive img', preg_match('~^<picture><img [^>]+></picture>$~', $html) === 1 && $attr($html, 'src') === "/site/var/formats/000/42/bild--1mp16by9.webp?v=$v");
     check('srcset lists every size with its width', $bare($attr($html, 'srcset')) === implode(', ', [
         '/site/var/formats/000/42/bild--0.5mp16by9.webp 943w', '/site/var/formats/000/42/bild--1mp16by9.webp 1333w',
         '/site/var/formats/000/42/bild--2mp16by9.webp 1886w', '/site/var/formats/000/42/bild--5mp16by9.webp 2981w']));
@@ -88,6 +88,9 @@ try {
     check('an empty alt stays in the tag (decorative picture)', str_contains($own, ' alt=""'));
     check('null leaves an attribute out', !str_contains($wide->toImgHtml(['loading' => null]), 'loading='));
 
+    check('old and new calls preserve identical attributes and output', $own === $wide->toPictureHtml([], ['class' => 'hero', 'sizes' => '(min-width: 900px) 50vw, 100vw', 'loading' => 'eager', 'data-x' => '1', 'alt' => '']));
+    check('master without alternative crops is still one picture', preg_match('~^<picture><img [^>]+></picture>$~', $master->toPictureHtml()) === 1);
+
     // ----------------------------------------------------------- <picture>
     $picture = $wide->toPictureHtml(['(max-width: 600px)' => '1:1', '(max-width: 900px)' => '4:3'], ['class' => 'hero']);
     check('<picture>: a source per media query, then the <img>', preg_match('~^<picture><source [^>]+><source [^>]+><img [^>]+></picture>$~', $picture) === 1);
@@ -100,20 +103,17 @@ try {
     // ------------------------------------------- a picture still to be made
     $tall = new Picture($set, Ratio::of('9:16'));
     $pending = $tall->toImgHtml(['class' => 'teaser']);
-    check('not made yet: a placeholder of the right shape instead of an address', str_starts_with((string) $attr($pending, 'src'), 'data:image/svg+xml,') && str_contains((string) $attr($pending, 'src'), "viewBox='0 0 1125 2000'")
-        && $attr($pending, 'width') === '1125' && $attr($pending, 'height') === '2000');
-    check('the real addresses wait for the loader', $bare($attr($pending, 'data-media-src')) === '/site/var/formats/000/42/bild--1mp9by16.webp'
-        && str_contains($bare($attr($pending, 'data-media-srcset')), 'bild--0.5mp9by16.webp 530w') && !str_contains($pending, ' srcset='));
-    check('no small master yet: no preview either', !str_contains($pending, 'style=') && $attr($pending, 'class') === 'ratio-9by16 teaser');
+    check('an unmade crop has a real source without a JavaScript loader', $bare($attr($pending, 'src')) === '/site/var/formats/000/42/bild--1mp9by16.webp'
+        && $attr($pending, 'width') === '1125' && $attr($pending, 'height') === '2000' && !str_contains($pending, 'data-media'));
+    check('native selection and lazy loading work before files are rendered', str_contains($bare($attr($pending, 'srcset')), 'bild--0.5mp9by16.webp 530w')
+        && $attr($pending, 'loading') === 'lazy' && $attr($pending, 'sizes') === 'auto, 100vw');
     $make('bild--0.5mp.webp');
     $pending = $tall->toImgHtml(['style' => 'border:0']);
-    check('with the small master: it is the preview, cut to the crop by CSS', $bare($attr($pending, 'style')) === "background:url('/site/var/formats/000/42/bild--0.5mp.webp') 50% 50% / 266.667% 100% no-repeat;border:0");
-    $left = Operator::put(null, $media, new CropBox(Ratio::of('9:16'), 5 / 26, 0.5, 2));   // its middle at a quarter
+    check('native images do not fetch an extra master preview', $attr($pending, 'style') === 'border:0' && !str_contains($pending, 'bild--0.5mp.webp'));
+    $left = Operator::put(null, $media, new CropBox(Ratio::of('9:16'), 5 / 26, 0.5, 2));
     $moved = new Picture(new CropSet($media, [$left]), Ratio::of('9:16'));
-    // The crop is 0.1875 wide and 0.5 high, its left edge at 0.15625, its top at 0.25.
-    check('a crop set by hand moves and sizes the preview', str_contains($bare($attr($moved->toImgHtml(), 'style')), ') 19.231% 50% / 533.333% 200% no-repeat'));
-    $unmade = new Picture(new CropSet($media, []), Ratio::of('2:1'));
-    check('the preview is the same file for every ratio - nothing is rendered for it', str_contains((string) $attr($unmade->toImgHtml(), 'style'), 'bild--0.5mp.webp'));
+    check('a hand crop remains a real native image with its own dimensions', $attr($moved->toImgHtml(), 'width') === '563'
+        && $attr($moved->toImgHtml(), 'height') === '1000' && !str_contains($moved->toImgHtml(), 'data-media'));
 
     // ----------------------------------------------------- version changes
     check('a crop set by hand is a new version: new addresses', (new CropSet($media, [$left]))->version() !== $v);
@@ -137,9 +137,11 @@ try {
 
     // ------------------------------------------------- the picture that fits
     $auto = (new Picture($set))->toAutoHtml(['class' => 'cover', 'style' => 'width:100%;height:40vh']);
+    check('container output uses the same single picture wrapper', preg_match('~^<picture><img [^>]+></picture>$~', $auto) === 1);
     $data = json_decode((string) $attr($auto, 'data-media-auto'), true);
-    check('fits its box: shows the small master until the loader has measured', $bare($attr($auto, 'src')) === '/site/var/formats/000/42/bild--0.5mp.webp'
-        && $attr($auto, 'class') === 'media-auto cover' && $attr($auto, 'style') === 'object-fit:cover;width:100%;height:40vh');
+    check('a container image keeps a responsive master when JavaScript is absent', $bare($attr($auto, 'src')) === '/site/var/formats/000/42/bild--1mp.webp'
+        && str_contains((string) $attr($auto, 'srcset'), 'bild--2mp.webp') && $attr($auto, 'loading') === 'lazy'
+        && $attr($auto, 'class') === 'master media-auto cover' && $attr($auto, 'style') === 'object-fit:cover;width:100%;height:40vh');
     check('the loader gets where the files are, their version, the sizes', $data['base'] === '/site/var/formats/000/42/bild--' && $data['type'] === 'webp' && $data['v'] === $v && $data['sizes'] === [0.5, 1, 2, 5, 10]);
     check('and every declared ratio with the pixels its crop has', array_keys($data['ratios']) === array_map(static fn($r) => $r->suffix, array_values(Variants::ratios()))
         && $data['ratios']['16by9'] === [16, 9, 3000] && $data['ratios']['1by1'] === [1, 1, 2000] && $data['ratios']['9by16'] === [9, 16, 1125]);
@@ -161,7 +163,15 @@ try {
     $svg = new Picture(new CropSet($vector, []), Ratio::of('1:1'));
     check('an svg is its original: no variants', !$svg->cut && $svg->sources() === [] && $svg->getUrl(2) === '/site/var/original/000/09/logo.svg'
         && $attr($svg->toImgHtml(), 'src') === '/site/var/original/000/09/logo.svg' && !str_contains($svg->toImgHtml(), 'srcset='));
-    check('<picture> of an svg is just its <img>', $svg->toPictureHtml(['(max-width: 600px)' => '1:1']) === '<picture>' . $svg->toImgHtml() . '</picture>');
+    foreach (['image/svg+xml' => 'logo.svg', 'image/gif' => 'animated.gif'] as $mime => $filename) {
+        $vector->mimetype = $mime; $vector->filename = $filename;
+        $special = new Picture(new CropSet($vector, []));
+        $html = $special->toPictureHtml([], ['alt' => '', 'loading' => 'eager', 'fetchpriority' => 'high', 'id' => 'special', 'class' => 'decorative']);
+        check($mime . ': decorative alt and eager loading are honoured', $attr($html, 'alt') === '' && $attr($html, 'loading') === 'eager' && $attr($html, 'fetchpriority') === 'high');
+        check($mime . ': original file and custom attributes survive', str_contains($html, $filename) && !str_contains($html, 'srcset=') && $attr($html, 'id') === 'special' && $attr($html, 'class') === 'master decorative');
+    }
+    $vector->mimetype = 'image/svg+xml'; $vector->filename = 'logo.svg';
+    check('an svg remains one picture with its original img', $svg->toPictureHtml(['(max-width: 600px)' => '1:1']) === $svg->toImgHtml() && substr_count($svg->toImgHtml(), '<picture>') === 1);
 } finally {
     $remove($root);
     Variants::reset();

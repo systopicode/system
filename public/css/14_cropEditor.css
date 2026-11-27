@@ -1,7 +1,7 @@
 /****************************** CROP EDITOR ***************************/
 /* The image editor of master and ratios (public/js/gui/cropEditor.js):
    the two modes as tabs (in the header of the window), then ratio slider | stage | tools.
-   Left what is edited, in the middle the picture - its corner acts on what it shows -,
+   Left what is edited, in the middle the picture,
    right the tools, below them apply and discard for all that waits.
    It takes the place of the file's stage. */
 
@@ -10,6 +10,11 @@
 }
 
 .cropEditor{
+	--ceCheckerBase: #dcdcdc;
+	--ceCheckerTile: #cfcfcf;
+	--ceFrameBase: #f7f7f7;
+	--ceFrameTile: #ececec;
+	position: relative;
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -17,6 +22,14 @@
 	flex: 1 1 auto;
 	min-height: 0;
 	height: 100%;
+}
+
+/* Same checker colours as the shared dark preview, scoped to this editor only. */
+.cropEditor.is-dark-checker{
+    --ceCheckerBase: #2a2e32;
+    --ceCheckerTile: #34393d;
+    --ceFrameBase: #2a2e32;
+    --ceFrameTile: #34393d;
 }
 
 /* the modes went into the header of the window: tools | stage | slider fill it all */
@@ -31,8 +44,8 @@
 
 /* what cannot be used is not shown - .cms .button of 50_forms.css would show it */
 .cropEditor .ceTools > [hidden],
+.cropEditor .ceToolList > [hidden],
 .cropEditor .ceSide > [hidden],
-.cropEditor .ceCorner > [hidden],
 .cropEditor .ceCommit > [hidden]{
 	display: none;
 }
@@ -56,20 +69,39 @@
 	border-bottom: 1px solid var(--cmsLine, rgb(0 0 0 / 0.15));
 }
 
-/* from the top of the header to its bottom line, the mark of the chosen one lies on that line */
-header > .ceTabs{
-	align-self: stretch;
-	flex: 0 0 auto;
-	margin-left: 1.5rem;
+/* Same tab controls as the other dialogs, on their own row below the title. */
+.cmslightbox.fileEditor > section > .ceTabs{
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0;
+    padding-inline: calc(var(--cmsCardPadding) + .5rem);
+    gap: 1.25rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--cmsLine);
+}
+.cmslightbox.fileEditor > section > .ceTabs > [role="tab"]{
+    flex: 0 0 auto;
+    min-height: 44px;
 }
 
-/* the title takes no more room than it needs (60_lightbox.css: flex 1 1 auto) */
-.cmslightbox section > header:has(> .ceTabs) > h1{
-	flex: 0 1 auto;
+.ceTabs > [role="tab"] > .cmsIcon{
+	font-size: 1rem;
+	width: 1.5rem;
+	height: 1.5rem;
+}
+/* Tabler's crop glyph occupies 14/24 of its canvas; photo occupies 18/24. */
+.ceTabs > [role="tab"] > .cmsIcon-crop-simple::before{
+	width: 1.55em;
+	height: 1.55em;
 }
 
-/* ---- C: right, the tools at the top (two to a row), apply and discard at the bottom */
+/* ---- C: compact tool pairs in related groups, then apply and discard. */
 .cropEditor .ceRight{
+    position: relative;
+    --ceToolSize: var(--cmsControl);
+    width:calc(2 * var(--ceToolSize) + .35rem);
 	display: flex;
 	flex-direction: column;
 	gap: 0.75rem;
@@ -77,23 +109,31 @@ header > .ceTabs{
 }
 
 .cropEditor .ceTools{
-	position: relative;
-	display: grid;
-	grid-template-columns: repeat(2, auto);
-	justify-content: start;
-	align-content: start;
-	gap: 0.35rem;
+	position: static;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: visible;
+	flex: 0 1 auto;
+	gap: .65rem;
 }
 
-/* double width: the basis, the resets below a group */
-.cropEditor .ceTools > .ceWide{
-	grid-column: 1 / -1;
-	justify-content: center;
-	gap: 0.4rem;
+.cropEditor .ceToolList { display:flex; flex-direction:column; gap:.65rem; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.cropEditor .ceRatioScroll { display:contents; }
+
+.cropEditor .ceToolGroup{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-shrink: 0;
+    gap: .35rem;
+}
+.cropEditor .ceToolGroup + .ceToolGroup{
+    padding-top: .65rem;
+    border-top: 1px solid var(--cmsLine);
 }
 
 /* a reset at the defaults: there, but not to be pressed */
-.cropEditor .ceTools > [data-ce-reset]:disabled{
+.cropEditor .ceToolGroup > [data-ce-reset]:disabled{
 	opacity: 0.45;
 }
 
@@ -103,8 +143,8 @@ header > .ceTabs{
    right after a switch (.is-switched) - only once the pointer has left. */
 .cropEditor .ceBasisIcon{
 	display: block;
-	width: 2.6rem;
-	height: 1.9rem;
+	width: 1.7rem;
+	height: 1.4rem;
 	overflow: visible;
 }
 
@@ -144,14 +184,6 @@ header > .ceTabs{
 	}
 }
 
-.cropEditor .ceTools hr{
-	grid-column: 1 / -1;
-	width: 100%;
-	margin: 0.25rem 0;
-	border: 0;
-	border-top: 1px solid rgb(0 0 0 / 0.15);
-}
-
 .cropEditor .ceCommit{
 	display: flex;
 	flex-direction: column;
@@ -170,11 +202,13 @@ header > .ceTabs{
 	z-index: 5;
 	display: flex;
 	align-items: center;
-	gap: 0.6rem;
-	padding: 0.45rem 0.7rem;
+	gap: .65rem;
+	padding: .5rem .65rem;
+	box-sizing: border-box;
+	border: 1px solid var(--cmsLine);
 	border-radius: var(--cmsRadius);
-	background: #fff;
-	box-shadow: 0 4px 18px rgb(0 0 0 / 0.22);
+	background: var(--cmsCanvas);
+	box-shadow: var(--cmsShadowLg);
 }
 
 .cropEditor .ceLevel[hidden]{
@@ -182,13 +216,20 @@ header > .ceTabs{
 }
 
 .cropEditor .ceLevel output{
-	min-width: 2.2rem;
-	text-align: right;
+	flex: 0 0 2.2rem;
+	text-align: center;
 	font-variant-numeric: tabular-nums;
 }
 
 .cropEditor .ceLevel input{
 	width: 12rem;
+	min-width: 0;
+	margin: 0;
+}
+.cropEditor .ceLevel > .button{
+	width: var(--cmsControl);
+	min-height: var(--cmsControl);
+	padding: 0;
 }
 
 /* ---- B: the stage. The frame stands still, the picture moves under it. */
@@ -200,10 +241,10 @@ header > .ceTabs{
 	cursor: grab;
 	touch-action: none;
 	user-select: none;
-	background-color: #dcdcdc;
+	background-color: var(--ceCheckerBase);
 	background-image:
-		linear-gradient(45deg, #cfcfcf 25%, transparent 25%, transparent 75%, #cfcfcf 75%),
-		linear-gradient(45deg, #cfcfcf 25%, transparent 25%, transparent 75%, #cfcfcf 75%);
+		linear-gradient(45deg, var(--ceCheckerTile) 25%, transparent 25%, transparent 75%, var(--ceCheckerTile) 75%),
+		linear-gradient(45deg, var(--ceCheckerTile) 25%, transparent 25%, transparent 75%, var(--ceCheckerTile) 75%);
 	background-size: 16px 16px;
 	background-position: 0 0, 8px 8px;
 }
@@ -238,25 +279,20 @@ header > .ceTabs{
 	position: absolute;
 	overflow: hidden;
 	pointer-events: none;
-	outline: 2px solid #fff;
-	box-shadow: 0 0 0 3px var(--cmsHighlightColor);
+	outline: none;
+	box-shadow: none;
 	/* where the picture does not reach, the background shows: lighter squares */
-	background-color: #f7f7f7;
+	background-color: var(--ceFrameBase);
 	background-image:
-		linear-gradient(45deg, #ececec 25%, transparent 25%, transparent 75%, #ececec 75%),
-		linear-gradient(45deg, #ececec 25%, transparent 25%, transparent 75%, #ececec 75%);
+		linear-gradient(45deg, var(--ceFrameTile) 25%, transparent 25%, transparent 75%, var(--ceFrameTile) 75%),
+		linear-gradient(45deg, var(--ceFrameTile) 25%, transparent 25%, transparent 75%, var(--ceFrameTile) 75%);
 	background-size: 16px 16px;
 	background-position: 0 0, 8px 8px;
 }
 
-/* the corner of the stage: what acts on the picture on screen only */
-.cropEditor .ceCorner{
-	position: absolute;
-	top: 0.6rem;
-	right: 0.6rem;
-	z-index: 3;
-	display: flex;
-	gap: 0.35rem;
+.cropEditor.is-grid .ceFrame{
+	outline: 2px solid #fff;
+	box-shadow: 0 0 0 3px var(--cmsHighlightColor);
 }
 
 /* what went wrong, in words (cropEditor.js notify()): a message of the system, over the top of the stage */
@@ -278,34 +314,40 @@ header > .ceTabs{
 	margin: 0;
 	padding: 0.2rem 0.55rem;
 	border-radius: var(--cmsRadius);
-	background: rgb(255 255 255 / 0.88);
+	background: color-mix(in srgb, var(--cmsCanvas) 88%, transparent);
+	color: var(--cmsTextColor);
 	font-size: 0.8rem;
 	pointer-events: none;
 }
+
+.cropEditor.is-status-hidden .ceStatus:not(.is-error){ visibility:hidden; }
 
 .cropEditor .ceStatus:empty{
 	display: none;
 }
 
 .cropEditor .ceStatus.is-error{
-	color: #b00020;
+	color: var(--cmsError);
 }
 
 /* ---- A: left, the slider of ratios - the track beside the picture */
 .cropEditor .ceSide{
+	--ceChoiceHeight: 2rem;
 	display: flex;
 	flex-direction: column;
-	align-items: center;
+	align-items: stretch;
 	gap: 0.6rem;
-	width: 7rem;
+	width: auto;
 }
 
 .cropEditor .ceSlider{
 	position: relative;
+	display: grid;
+	grid-template-columns: max-content 1.4rem;
+	column-gap: 1rem;
 	flex: 1 1 auto;
-	width: 100%;
 	min-height: 12rem;
-	margin: 1.1rem 0;
+	margin: calc(var(--ceChoiceHeight) / 2) 0;
 }
 
 /* a wide strip to hit, a thin line to see */
@@ -313,7 +355,7 @@ header > .ceTabs{
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	right: 0.2rem;
+	right: 0;
 	width: 1.4rem;
 }
 
@@ -326,7 +368,7 @@ header > .ceTabs{
 	width: 4px;
 	margin-left: -2px;
 	border-radius: 2px;
-	background: rgb(0 0 0 / 0.22);
+	background: var(--cmsLineStrong);
 }
 
 /* the knob is dragged in both modes; where it glides, the script moves it */
@@ -335,39 +377,50 @@ header > .ceTabs{
 	touch-action: none;
 }
 
+/* Same capsule, colour and shadow as the shared brightness/contrast range control. */
 .cropEditor .ceKnob{
-	position: absolute;
-	top: calc(var(--p, 0.5) * 100%);
-	left: 50%;
-	width: 1.15rem;
-	height: 1.15rem;
-	margin: -0.575rem 0 0 -0.575rem;
-	border: 2px solid #fff;
-	border-radius: 50%;
-	background: var(--cmsHighlightColor);
-	box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-	pointer-events: none;
+    position: absolute;
+    top: calc(var(--p, .5) * 100%);
+    left: 50%;
+    width: 1.5rem;
+    height: 1rem;
+    margin: -.5rem 0 0 -.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--cmsHighlightColor);
+    box-shadow: 0 1px 2px #0004;
+    pointer-events: none;
 }
-
-.cropEditor :is(.ceRatios, .ceGhosts){
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: 0;
-	right: 1.8rem;
+.cropEditor .ceOriginalMark{
+    position: absolute;
+    top: calc(var(--p, .5) * 100%);
+    left: 50%;
+    width: .65rem;
+    height: 2px;
+    transform: translate(-50%, -50%);
+    background: var(--cmsMuted);
+    pointer-events: none;
+}
+/* The shared column takes only the width of its widest choice. */
+.cropEditor .ceRatios{
+	position: relative;
+	display: grid;
+	grid-area: 1 / 1;
+	min-width: 0;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-/* one line: the circles overlap, the middle (1:1) furthest back, the ends in front (z-index from the script) */
-.cropEditor :is(.ceRatios, .ceGhosts) li{
-	position: absolute;
-	top: calc(var(--p, 0.5) * 100%);
-	right: 0;
+/* Close choices separate slightly; the slider uses these same display positions. */
+.cropEditor .ceRatios li{
+	position: relative;
+	grid-area: 1 / 1;
+	align-self: start;
+	top: var(--label-position, calc(var(--p, .5) * 100%));
 	display: flex;
 	align-items: center;
-	gap: 0.3rem;
+	gap: .5rem;
 	margin: 0;
 	transform: translateY(-50%);
 }
@@ -380,92 +433,68 @@ header > .ceTabs{
 	z-index: 200 !important;
 }
 
-/* the name, left of its circle */
-.cropEditor .ceRatioName{
-	font-size: 0.68rem;
+/* The readable label sits beside the quiet format preview. */
+:is(.cropEditor, .videoEditor) .ceRatioName{
+	font-size: .75rem;
 	line-height: 1;
 	white-space: nowrap;
 	text-align: right;
-	color: rgb(0 0 0 / 0.55);
+	color: var(--cmsSubText);
 	font-variant-numeric: tabular-nums;
-	pointer-events: none;
-}
-
-.cropEditor .ceRatios li.is-quiet .ceRatioName{
-	visibility: hidden;
+	min-width: 0;
+	max-width: 9rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .cropEditor .ceRatios li:is(:hover, :focus-within, .is-selected) .ceRatioName{
 	visibility: visible;
-	color: var(--cmsMainColor);
+	color: var(--cmsTextColor);
 }
 
-/* a ratio: its rectangle in a circle, no outline. Dark: set by hand; yellow: on the stage.
-   The buttons of 50_forms.css come later and forbid box-shadow: a drop shadow keeps overlapping circles apart. */
-.cropEditor .ceRatios button{
-	display: grid;
-	place-items: center;
-	width: 1.5rem;
+/* Label and preview share a compact button with even padding on each side. */
+:is(.cropEditor, .videoEditor) .ceRatios button.button{
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: .5rem;
+	width: 100%;
 	min-width: 0;
-	height: 1.5rem;
-	min-height: 0;
+	height: var(--ceChoiceHeight, 2.25rem);
+	min-height: var(--ceChoiceHeight, 2.25rem);
 	margin: 0;
-	padding: 0;
+	padding: .3rem .4rem;
 	border: 0;
-	border-radius: 50%;
-	background: #fff;
-	color: var(--cmsMainColor);
-	filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+	border-radius: var(--cmsRadius);
+	background: transparent;
+	color: var(--cmsTextColor);
+	filter: none;
 	cursor: pointer;
 }
 
-.cropEditor .ceRatios button span{
+:is(.cropEditor, .videoEditor) .ceRatios .ceRatioBox{
 	display: block;
+	flex: 0 0 auto;
 	box-sizing: border-box;
 	border: 2px solid currentColor;
 	border-radius: 2px;
 }
 
 .cropEditor .ceRatios button.is-manual{
-	background: var(--cmsMainColor);
-	color: #fff;
+	background: var(--cmsButtonBg);
+	color: var(--cmsTextColor);
 }
 
-.cropEditor .ceRatios button.selected{
+:is(.cropEditor, .videoEditor) .ceRatios button.selected{
 	background: var(--cmsHighlightColor);
 	color: var(--cmsMainColor);
 }
 
 /* on the stage and set by hand: the rectangle filled */
-.cropEditor .ceRatios button.selected.is-manual span{
+:is(.cropEditor, .videoEditor) .ceRatios button.selected .ceRatioName{ color: inherit; }
+
+:is(.cropEditor, .videoEditor) .ceRatios button.selected.is-manual .ceRatioBox{
 	background: currentColor;
-}
-
-/* fixed formats: the declared ratios greyed behind them - where they lie, not to be picked */
-.cropEditor .ceGhosts{
-	pointer-events: none;
-	opacity: 0.4;
-}
-
-.cropEditor .ceGhosts[hidden]{
-	display: none;
-}
-
-.cropEditor .ceGhostBox{
-	display: grid;
-	place-items: center;
-	width: 1.5rem;
-	height: 1.5rem;
-	border-radius: 50%;
-	background: #fff;
-	color: var(--cmsMuted, #777);
-}
-
-.cropEditor .ceGhostBox span{
-	display: block;
-	box-sizing: border-box;
-	border: 2px solid currentColor;
-	border-radius: 2px;
 }
 
 /* a fixed format's name may be long: it stays one line */
@@ -535,12 +564,7 @@ header > .ceTabs{
 }
 
 .cropEditor[data-tool="turn"] .ceStage{
-	cursor: crosshair;
-}
-
-/* turning goes around the middle of the frame: that cross only puts the tool away */
-.cropEditor[data-tool="turn"] .cePivot{
-	cursor: pointer;
+	cursor: var(--ceTurnCursor, grab);
 }
 
 /* Shift held with a tool: the hand */
@@ -613,211 +637,94 @@ header > .ceTabs{
 	font-variant-numeric: tabular-nums;
 }
 
-/* ---- phone: the slider lies across the bottom, everything else folds away.
-   The menu button exists only there; its selector outweighs `.cms .button` of 50_forms.css, which comes later. */
-.cropEditor .ceStage > .ceMore{
-	display: none;
-	position: absolute;
-	top: 0.6rem;
-	left: 0.6rem;
-	z-index: 3;
+/* Phone: one tool row above the picture, scrolling choices above a fixed ratio slider. */
+@media (max-width:720px){
+    .cropEditor, .cropEditor.is-headed { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto; gap:.5rem; }
+    .cropEditor .ceRight { display:contents; }
+    .cropEditor .ceStage { grid-row:2; }
+    .cropEditor .ceSide { grid-row:3; min-width:0; gap:0; }
+    .cropEditor .ceCommit { grid-row:4; flex-direction:row; justify-content:flex-end; margin:0; }
+    .cropEditor .ceTools { grid-row:1; position:relative; z-index:6; min-width:0; gap:.45rem; }
+    .cropEditor .ceToolList { flex-direction:row; flex:0 0 auto; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none; }
+    .cropEditor .ceToolGroup { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:44px; }
+    .cropEditor .ceToolGroup + .ceToolGroup { padding-top:0; border-top:0; padding-left:.65rem; border-left:1px solid var(--cmsLine); }
+    .cropEditor .ceLevel { top:calc(100% + 1rem); left:.5rem; right:.5rem; width:auto; }
+    .cropEditor .ceLevel input { flex:1 1 auto; width:auto; }
+    .cropEditor .ceRatioScroll { display:block; overflow-x:auto; overflow-y:hidden; touch-action:pan-x; scrollbar-width:none; }
+    .cropEditor .ceToolList::-webkit-scrollbar, .cropEditor .ceRatioScroll::-webkit-scrollbar { display:none; }
+    .cropEditor .ceSlider { display:block; flex:none; min-height:0; height:calc(var(--ceChoiceHeight) + 1.4rem); margin:0; }
+    .cropEditor .ceTrack { top:auto; bottom:0; left:40px; right:40px; width:auto; height:1.4rem; cursor:ew-resize; }
+    .cropEditor .ceTrack::before { top:50%; bottom:auto; left:-.5rem; right:-.5rem; width:auto; height:4px; margin:-2px 0 0; }
+    .cropEditor :is(.ceKnob,.ceOriginalMark) { top:50%; left:calc(var(--p,.5) * 100%); }
+    .cropEditor .ceRatios { display:block; height:var(--ceChoiceHeight); margin-inline:40px; }
+    .cropEditor .ceRatios li { position:absolute; top:0; left:var(--label-position,calc(var(--p,.5) * 100%)); width:max-content; transform:translateX(-50%); }
 }
 
-@media (max-width: 720px){
-	.cropEditor{
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-		gap: 0.5rem;
-	}
-
-	.cropEditor > .ceTabs > :is(a, button){
-		flex: 1 1 0;
-		justify-content: center;
-	}
-
-	/* in the header of the window: only the icons */
-	header > .ceTabs{
-		gap: 1rem;
-		margin-left: 0.75rem;
-	}
-
-	header > .ceTabs > :is(a, button) > span{
-		display: none;
-	}
-
-	/* fixed rows: the tools fold away without the stage taking their row; apply and discard at the very bottom */
-	.cropEditor .ceRight{ display: contents; }
-	.cropEditor .ceTabs{ grid-row: 1; }
-	.cropEditor .ceTools{ grid-row: 2; }
-	.cropEditor .ceStage{ grid-row: 3; }
-	.cropEditor .ceSide{ grid-row: 4; }
-	.cropEditor .ceCommit{ grid-row: 5; }
-
-	.cropEditor.is-headed{ grid-template-rows: auto minmax(0, 1fr) auto auto; }
-	.cropEditor.is-headed .ceTools{ grid-row: 1; }
-	.cropEditor.is-headed .ceStage{ grid-row: 2; }
-	.cropEditor.is-headed .ceSide{ grid-row: 3; }
-	.cropEditor.is-headed .ceCommit{ grid-row: 4; }
-
-	.cropEditor .ceCommit{
-		flex-direction: row;
-		justify-content: flex-end;
-		margin: 0;
-	}
-
-	.cropEditor .ceStage > .ceMore{
-		display: inline-flex;
-	}
-
-	.cropEditor .ceTools{
-		display: none;
-		flex-direction: row;
-		flex-wrap: wrap;
-	}
-
-	.cropEditor.is-open .ceTools{
-		display: flex;
-	}
-
-	.cropEditor .ceTools hr{
-		display: none;
-	}
-
-	/* the slider of a level: below the row of tools */
-	.cropEditor .ceLevel{
-		top: calc(100% + 0.4rem) !important;
-		left: 0;
-		right: 0;
-	}
-
-	.cropEditor .ceLevel input{
-		flex: 1 1 auto;
-		width: auto;
-	}
-
-	.cropEditor .ceSide{
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-		width: auto;
-	}
-
-	.cropEditor .ceSlider{
-		flex: 1 1 0;
-		min-height: 0;
-		height: 5rem;
-		margin: 0 1.2rem;
-	}
-
-	.cropEditor .ceTrack{
-		top: auto;
-		bottom: 0.1rem;
-		left: 0;
-		right: 0;
-		width: auto;
-		height: 1.4rem;
-	}
-
-	.cropEditor .ceTrack::before{
-		top: 50%;
-		bottom: auto;
-		left: -0.5rem;
-		right: -0.5rem;
-		width: auto;
-		height: 4px;
-		margin: -2px 0 0;
-	}
-
-	.cropEditor .ceTrack{
-		cursor: ew-resize;
-	}
-
-	.cropEditor .ceKnob{
-		top: 50%;
-		left: calc(var(--p, 0.5) * 100%);
-	}
-
-	.cropEditor :is(.ceRatios, .ceGhosts){
-		top: 0;
-		bottom: 1.8rem;
-		left: 0;
-		right: 0;
-	}
-
-	/* across: the name above its circle */
-	.cropEditor :is(.ceRatios, .ceGhosts) li{
-		top: auto;
-		bottom: 0;
-		right: auto;
-		left: calc(var(--p, 0.5) * 100%);
-		flex-direction: column;
-		gap: 0.2rem;
-		transform: translateX(-50%);
-	}
+/* Grid/flex gaps own the spacing, rather than the generic button margins. */
+.cropEditor :is(.ceToolGroup > .button,.ceCommit > .button,.ceLevel > .button){
+    margin: 0;
+    flex-shrink: 0;
+}
+.cropEditor .ceToolGroup > .button{
+    width: var(--ceToolSize, var(--cmsControl));
+    min-width: var(--ceToolSize, var(--cmsControl));
+    height: var(--ceToolSize, var(--cmsControl));
+    padding: 0;
+    justify-content: center;
+}
+.cropEditor .ceToolGroup > .ceGroupReset{
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+.cropEditor .ceCommit > .button { min-height:var(--cmsControl); padding-inline:.65rem; }
+html[data-pointer="touch"] .cropEditor .ceToolGroup > [data-ce-tool="zoom"] { display:none; }
+@media (pointer:coarse){
+    .cropEditor .ceToolGroup > [data-ce-tool="zoom"] { display:none; }
+    .cropEditor .ceSide { --ceChoiceHeight:44px; }
+    .cropEditor .ceRight { --ceToolSize:44px; }
+    .cropEditor :is(.ceToolGroup > .button,.ceLevel > .button){ min-height:44px; }
+    .cropEditor .ceLevel > .button { width:44px; }
+}
+@media (max-width:720px){
+    .cropEditor .ceSide { --ceChoiceHeight:calc(1.05rem + .5rem); }
+    .cropEditor .ceRatios button.button { min-height:0; padding:.25rem; gap:.35rem; }
+    .cropEditor .ceRatios .ceRatioName { line-height:1.4; }
+    .cropEditor .ceToolGroup > .button { width:44px; min-width:44px; }
+    .cropEditor .ceToolGroup > .ceGroupReset { grid-column:auto; }
 }
 
-/* ---- every file of a picture (cms: editor/file/image/files/, Media\VariantList): in place of the editor.
-   A grid - across the sizes, down the master and the ratios - and lists below it. Made: green;
-   hatched: a size the picture has not the pixels for (made in its own). Everything left aligned. */
-.cmslightbox .fileFrame.fileVariants{
-	display: block;
-	align-self: stretch;
-	width: 100%;
-	height: 100%;
-	min-height: 0;
-	overflow: auto;
-	padding: 0;
-	background: none;
-	font-size: 0.9375rem;
+/* On tablets and phones the picture owns the width; file metadata follows below. */
+@media (max-width:1100px){
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) > section > .layout{
+        display:block;
+        overflow:auto;
+        min-height:0;
+    }
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) > section > .layout > :is(main,aside.cms){
+        width:100%; min-width:0; max-width:none; height:auto; overflow:visible;
+    }
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) > section > .layout > main > .fileStage{
+        height:max(27rem,calc(100dvh - 12rem - var(--cmsKeyboard,0px)));
+        box-sizing:border-box;
+    }
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) > section > .layout > aside.cms{
+        border-left:0; border-top:1px solid var(--cmsLine);
+    }
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) aside.cms :is(.flexContainer,.scrollContainer,.scrollContainerContent){
+        height:auto; max-height:none; overflow:visible;
+    }
+}
+@media (max-width:1024px), (orientation:portrait) and (max-width:1400px){
+    body.cms .cmslightbox.fileEditor:has(.cropEditor) > section:not(.is-expanded){
+        transition:none;
+        height:calc(100dvh - 2rem - var(--cmsKeyboard,0px));
+        max-height:calc(100dvh - 2rem - var(--cmsKeyboard,0px));
+    }
+}
+@media (max-width:767px){
+    .cmslightbox.fileEditor > section > .ceTabs { padding-inline:.85rem; gap:1.1rem; }
 }
 
-.cmslightbox .fileVariants .fileHint{
-	margin: 0 0 1rem;
-	padding: 0;
-}
-
-.cmslightbox .fileVariants h3{
-	margin: 1.5rem 0 0.5rem;
-	font-size: 1rem;
-}
-
-.cmslightbox .fileVariants table{
-	width: 100%;
-	border-collapse: collapse;
-}
-
-.cmslightbox .fileVariants :is(th, td){
-	padding: 0.45rem 0.6rem;
-	border: 1px solid var(--cmsLine, rgb(0 0 0 / 0.15));
-	text-align: left;
-	vertical-align: top;
-	white-space: nowrap;
-	font-size: inherit;
-}
-
-.cmslightbox .fileVariants thead th,
-.cmslightbox .fileVariants tbody th{
-	background: rgb(0 0 0 / 0.04);
-	font-weight: 600;
-}
-
-
-.cmslightbox .fileVariants .fileVariantsGrid small{
-	display: block;
-	margin-top: 0.15rem;
-	font-size: 0.75rem;
-	color: var(--cmsMuted, #777);
-}
-
-.cmslightbox .fileVariants tr.is-made > td:first-child,
-.cmslightbox .fileVariants td.is-made{
-	background: color-mix(in srgb, var(--cmsSuccess, #2a7) 16%, transparent);
-}
-
-.cmslightbox .fileVariants td.is-capped:not(.is-made){
-	background: repeating-linear-gradient(45deg, transparent 0 6px, rgb(0 0 0 / 0.04) 6px 12px);
-}
-
-.cmslightbox .fileVariants .fileVariantsList td:not(:first-child){
-	color: var(--cmsMuted, #777);
+@media (max-width:720px){
+    .cropEditor .ceCommit > .button { min-width:7.5rem; }
 }

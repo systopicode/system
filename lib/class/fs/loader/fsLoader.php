@@ -105,6 +105,7 @@ class fsLoader {
 			}, $content);
 			$content = preg_replace_callback('~url\(\s*([\'"]?)([^\'")]+)\1\s*\)~i', fn($m) => "url('" . $absolute(trim($m[2])) . "')", $content);
 			if ($liftDocument || $preview) {
+				if ($preview) $content = self::previewMediaQueries($content);
 				[$wide, $content] = self::splitScopedRules($content, $preview);
 				if (trim($wide) !== '') {
 					$document .= "\n/* $file->name */\n" . $wide;
@@ -202,12 +203,22 @@ REGEX;
 		preg_match_all($pattern, $prelude, $tokens, PREG_OFFSET_CAPTURE);
 		$start = $depth = 0;
 		$out = '';
-		$replace = static fn(string $selector): string => preg_replace(
-			'~^((?:\s|/\*.*?\*/)*)' .
-			'(?:(?:html|:root)(?:\s*>\s*|\s+)body|:root|html|body)(?![\w\-\x80-\xff\\\\])~is',
-			'$1:scope',
-			$selector,
-		) ?? $selector;
+		$replace = static function (string $selector): string {
+			$selector = preg_replace(
+				'~^((?:\\s|/\\*.*?\\*/)*)' .
+				'(?:(?:html|:root)(?:\\s*>\\s*|\\s+)body|:root|html|body)(?![\\w\\-\\x80-\\xff\\\\])~is',
+				'$1:scope',
+				$selector,
+			) ?? $selector;
+			// Page templates may omit the public layout's <main> wrapper. In
+			// that case the preview article is its canvas too (e.g. main img).
+			// A main actually rendered by a template keeps its own selectors.
+			return preg_replace(
+				'~^((?:\\s|/\\*.*?\\*/)*)main(?![\\w\\-\\x80-\\xff\\\\])~is',
+				'$1:is(main, :where(:scope:not(:has(main))))',
+				$selector,
+			) ?? $selector;
+		};
 		foreach ($tokens[0] as [$token, $at]) {
 			if ($token === '(' || $token === '[') {
 				$depth++;
@@ -224,11 +235,23 @@ REGEX;
 	/** Responsive project rules use the same selector mapping as the main stylesheet. */
 	public static function previewResponsiveCss(string $css): string
 	{
-		[$document, $scoped] = self::splitScopedRules(
-			preg_replace('/@media\b/', '@container cms-preview', $css) ?? $css,
-			true,
-		);
+		[$document, $scoped] = self::splitScopedRules(self::previewMediaQueries($css), true);
 		return $document . "\n@scope (article.cmsContent) to (.cmsOwn) {\n$scoped\n}";
+	}
+
+	/** A project may keep its responsive queries in any stylesheet. */
+	private static function previewMediaQueries(string $css): string
+	{
+		return preg_replace_callback('~@media\\s*([^{}]+)\\{~i', static function (array $match): string {
+			$query = trim($match[1]);
+			// Screen/only-screen are media types, not container conditions.
+			if (preg_match('~\\bprint\\b~i', $query) || !preg_match('~\\b(width|height|aspect-ratio|orientation)\\b~i', $query)) return $match[0];
+			$query = preg_replace('~(^|,)\\s*(?:only\\s+)?(?:screen|all)\\s+and\\s*~i', '$1 ', $query) ?? $query;
+			// Media em/rem use the initial font size; scoped project typography
+			// must not move the preview breakpoint when converted to a container.
+			$query = preg_replace_callback('~(\\d+(?:\\.\\d+)?)(?:rem|em)\\b~i', static fn(array $m): string => ((float) $m[1] * 16) . 'px', $query) ?? $query;
+			return '@container cms-preview ' . trim($query) . ' {';
+		}, $css) ?? $css;
 	}
 
 	private static function isDocumentWide(string $prelude): bool

@@ -304,12 +304,12 @@ aside.cms div.sidebarItem h3{
 }
 
 aside.cms ul li.seperator,
-aside.cms .taggroup > h6,
-aside.cms h6.taggroup{
+:is(aside.cms, .mediaDetails) .taggroup > h6,
+:is(aside.cms, .mediaDetails) h6.taggroup{
     display: block;
     box-sizing: border-box;
-    margin: 1.15rem -1rem 0.5rem;
-    padding: 0 1rem 0.4rem;
+    margin: 1.15rem 0 0.5rem;
+    padding: 0 0 0.4rem;
     border: 0;
     border-bottom: 1px solid var(--cmsLineStrong);
     background: none;
@@ -325,21 +325,21 @@ aside.cms h6.taggroup{
 }
 
 aside.cms div.sidebarItem h3:first-child,
-aside.cms div.taggroup:first-child h6.taggroup{
+:is(aside.cms, .mediaDetails) div.taggroup:first-child h6.taggroup{
     margin-top: 0;
 }
 
-aside.cms.cms .taggroup{
+:is(aside.cms.cms, .mediaDetails) .taggroup{
     display: block;
     width: 100%;
 }
 
-aside.cms .taggroup > h6.taggroup{
+:is(aside.cms, .mediaDetails) .taggroup > h6.taggroup{
     display: block;
     box-sizing: border-box;
-    width: calc(100% + 2rem);
-    margin: 1.15rem -1rem 0.5rem;
-    padding: 0 1rem 0.4rem;
+    width: 100%;
+    margin: 1.15rem 0 0.5rem;
+    padding: 0 0 0.4rem;
     border: 0;
     border-bottom: 1px solid var(--cmsLineStrong);
     background: none;
@@ -351,7 +351,17 @@ aside.cms .taggroup > h6.taggroup{
     color: var(--cmsSubText);
 }
 
-aside.cms .taggroup:first-child > h6.taggroup{
+/* Sidebar titles reach into the gutter; widget titles keep their content inset. */
+aside.cms .taggroup > h6,
+aside.cms .taggroup > h6.taggroup,
+aside.cms h6.taggroup,
+aside.cms ul li.seperator {
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+}
+
+:is(aside.cms, .mediaDetails) .taggroup:first-child > h6.taggroup{
     margin-top: 0;
 }
 
@@ -595,12 +605,12 @@ aside.cms :is(a, button:where([data-cms-action])).sideAction.danger{
     color: var(--cmsError);
 }
 
-aside.cms form.tagAdd{
+:is(aside.cms, .mediaDetails) form.tagAdd{
     display: block;
     margin: 0.45rem 0 0.2rem;
 }
 
-aside.cms form.tagAdd input{
+:is(aside.cms, .mediaDetails) form.tagAdd input{
     width: 100%;
     min-height: 1.75rem;
     margin: 0;

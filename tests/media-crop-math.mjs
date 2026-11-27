@@ -23,6 +23,15 @@ assert.equal(math.compare(math.ratio('16:9'), math.ratio('3:2')), 1);
 assert.ok(near(math.position(math.ratio('1:1'), math.ratio('9:16'), math.ratio('16:9')), 0.5));
 ok('ratios are reduced, compared exactly, placed logarithmically');
 
+const displayPairs = [[192,247],[16,9],[753,1364],[239,100],[401,239],[7,9],[1393,1438],[1,1]];
+const legacyLabels = spawnSync('php', ['-r', 'require $argv[1]; foreach(json_decode($argv[2]) as $r) $labels[]=mediaFormats::ratioLabel($r); echo json_encode($labels);', fileURLToPath(new URL('../lib/class/media/format/mediaFormats.php', here)), JSON.stringify(displayPairs.map(([w,h])=>w/h))], {encoding:'utf8'});
+assert.equal(legacyLabels.status,0,legacyLabels.stderr);
+assert.deepEqual(displayPairs.map(([w,h])=>math.ratioLabel(math.ratio(w,h))),JSON.parse(legacyLabels.stdout),'Display labels match the existing media formatter');
+assert.equal(math.ratioLabel(math.ratio(192,247)),'7:9');
+assert.equal(math.ratio(192,247).name,'192:247','Compact labels do not replace exact ratios');
+ok('short display ratios match the existing formatter and preserve exact geometry');
+
+
 // --------------------------------------------------------------- resolver
 const fixture = JSON.parse(await readFile(new URL('media-crop-resolver.cases.json', here), 'utf8'));
 assert.ok(fixture.cases.length >= 14);
