@@ -260,7 +260,6 @@ final class ThemeAssets
         foreach (['img/favicons/favicon-32x32.png' => 32, 'img/favicons/favicon-16x16.png' => 16, 'img/favicons/apple-touch-icon.png' => 180] as $name => $size) {
             $ok = self::pngSquare($src, $size, self::overridePath($name)) && $ok;
         }
-        imagedestroy($src);
         return $ok;
     }
 
@@ -343,7 +342,6 @@ final class ThemeAssets
         }
         $dir = dirname($dest);
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-            imagedestroy($img);
             return false;
         }
         if ($jpg) {
@@ -355,7 +353,6 @@ final class ThemeAssets
             $ok = imagejpeg($flat, null, 90);
             $bytes = (string) ob_get_clean();
             $ok = $ok && self::write($dest, $bytes);
-            imagedestroy($flat);
         } else {
             imagesavealpha($img, true);
             ob_start();
@@ -363,7 +360,6 @@ final class ThemeAssets
             $bytes = (string) ob_get_clean();
             $ok = $ok && self::write($dest, $bytes);
         }
-        imagedestroy($img);
         return $ok;
     }
 
@@ -384,7 +380,6 @@ final class ThemeAssets
         $ok = imagepng($out);
         $bytes = (string) ob_get_clean();
         $ok = $ok && self::write($dest, $bytes);
-        imagedestroy($out);
         return $ok;
     }
 

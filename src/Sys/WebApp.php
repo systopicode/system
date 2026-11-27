@@ -173,12 +173,9 @@ final class WebApp
             $offset = (int) (($size - $side) / 2);
             $painted = self::recolor($art, Theme::color('cmsMainColor'), Theme::color('cmsHighlightColor'));
             imagecopyresampled($canvas, $painted, $offset, $offset, 0, 0, $side, $side, imagesx($painted), imagesy($painted));
-            imagedestroy($painted);
-            imagedestroy($art);
         }
         ob_start();
         imagepng($canvas);
-        imagedestroy($canvas);
         return (string) ob_get_clean();
     }
 

@@ -18,6 +18,7 @@ return [
             'Search and AI checks inspect the first HTML response as an anonymous visitor.',
         ],
         'fixed' => [
+            'Sign-in uses the fluxo word mark unless a CMS theme word mark is explicitly configured; a public website logo is no longer used automatically.',
             'The sign-in card uses its current panel path, avoiding an empty admin branch on login and help pages.',
             'On phones, image tools sit in a horizontal row above the image and formats below it. Two fingers zoom and rotate; the window closes from its top grip.',
             'Editor tabs scroll horizontally, keep the selection visible and no longer repeat the slide-in animation when changing tabs.',

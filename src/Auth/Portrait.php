@@ -260,7 +260,6 @@ final class Portrait
             'width' => $side,
             'height' => $side,
         ]);
-        imagedestroy($src);
         if ($crop === false) {
             return false;
         }
@@ -268,9 +267,7 @@ final class Portrait
         $white = imagecolorallocate($out, 255, 255, 255);
         imagefilledrectangle($out, 0, 0, $size, $size, $white);
         imagecopyresampled($out, $crop, 0, 0, 0, 0, $size, $size, $side, $side);
-        imagedestroy($crop);
         $ok = imagewebp($out, $dest, 86);
-        imagedestroy($out);
         return $ok && is_file($dest);
     }
 
