@@ -104,7 +104,7 @@
 						}
 					}
 				},
-				"external": { "title": "External providers", "description": "Where an external medium may come from, separated by commas: YouTube, Vimeo … Empty: YouTube and Vimeo.", "type": ["string", "array"], "items": { "type": "string" }, "x-constant": "EXTERNAL_MEDIAS" }
+				"external": { "title": "External providers", "description": "Providers available for external media. The default list is YouTube and Vimeo.", "type": ["string", "array"], "items": { "type": "string" }, "x-display": "provider-table", "x-orderable": true, "x-constant": "EXTERNAL_MEDIAS" }
 			}
 		},
 		"debug": {

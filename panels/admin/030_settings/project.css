@@ -629,8 +629,8 @@ body:has(> .projectTemplatesMenu.is-sheet)::after{
 .projectFiles .formatField .projectSwitch { min-height: 2.125rem; }
 .cmslightbox.mediaTypes > section { width: min(42rem, 100%); min-width: 0; max-width: 42rem; }
 .mediaTypes .mediaTypeChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; margin-top: .75rem; }
-.cms.mediaTypes .mediaTypeChoice { position: relative; display: flex; align-items: center; gap: .65rem; min-height: 3.2rem; padding: .45rem 0; border-top: 1px solid var(--cmsLine); }
-.cms.mediaTypes .mediaChoiceText { flex: 1; display: block; margin: 0; min-width: 0; cursor: pointer; }
+:is(.cms.mediaTypes, .cms .mediaTypes) .mediaTypeChoice { position: relative; display: flex; align-items: center; gap: .65rem; min-height: 3.2rem; padding: .45rem 0; border-top: 1px solid var(--cmsLine); }
+:is(.cms.mediaTypes, .cms .mediaTypes) .mediaChoiceText { flex: 1; display: block; margin: 0; min-width: 0; cursor: pointer; }
 .mediaTypeChoices small { display: block; color: var(--cmsSubText); font-size: .75rem; }
 .mediaTypes > section > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .mediaTypes .barmenu { flex: 0 0 auto; }
@@ -639,10 +639,10 @@ body:has(> .projectTemplatesMenu.is-sheet)::after{
 .projectFiles .formatSizing input { margin: 0; }
 
 /* Separate rows above, so an odd final row never leaves a trailing rule. */
-.cms.mediaTypes .mediaTypeChoice:nth-child(-n+2) { border-top: 0; }
+:is(.cms.mediaTypes, .cms .mediaTypes) .mediaTypeChoice:nth-child(-n+2) { border-top: 0; }
 @media (max-width: 640px) {
-    .cms.mediaTypes .mediaTypeChoice:nth-child(n) { border-top: 1px solid var(--cmsLine); }
-    .cms.mediaTypes .mediaTypeChoice:first-child { border-top: 0; }
+    :is(.cms.mediaTypes, .cms .mediaTypes) .mediaTypeChoice:nth-child(n) { border-top: 1px solid var(--cmsLine); }
+    :is(.cms.mediaTypes, .cms .mediaTypes) .mediaTypeChoice:first-child { border-top: 0; }
 }
 
 /* Keep media-setting controls on the same horizontal axis. Labels remain in flow. */

@@ -19,11 +19,13 @@ final class External
     /** @return array<string, string> value => label */
     public static function types(): array
     {
-        // packages.system.media.external; one name typed alone is a string
-        $raw = defined('EXTERNAL_MEDIAS') ? (array) EXTERNAL_MEDIAS : [];
-        if ($raw === []) {
-            $raw = ['YouTube', 'Vimeo'];
-        }
+        return self::providers(defined('EXTERNAL_MEDIAS') ? EXTERNAL_MEDIAS : []);
+    }
+
+    /** @return array<string, string> provider key => displayed name */
+    public static function providers(mixed $value): array
+    {
+        $raw = is_string($value) ? explode(',', $value) : (array) $value;
         $out = [];
         foreach ($raw as $label) {
             $label = trim((string) $label);
@@ -31,7 +33,7 @@ final class External
                 $out[strtolower($label)] = $label;
             }
         }
-        return $out;
+        return $out ?: ['youtube' => 'YouTube', 'vimeo' => 'Vimeo'];
     }
 
     public static function is(string $type): bool

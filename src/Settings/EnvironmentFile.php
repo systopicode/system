@@ -11,6 +11,7 @@ use Systopic\System\Config\Layout;
 use Systopic\System\Config\Reconcile;
 use Systopic\System\Config\Schema;
 use Systopic\System\Config\Tree;
+use Systopic\System\Tables\Medias\External;
 
 /**
  * The two files in `<project>/config`: config.json, the project, and
@@ -288,24 +289,26 @@ final class EnvironmentFile
     public static function moveEntry(string $package, string $path, string $from, string $to, bool $after): bool
     {
         $node = self::node($package, $path);
-        if (empty($node['x-orderable']) || !is_array($node['additionalProperties'] ?? null)) return false;
-        $project = false;
+        $providers = ($node['x-display'] ?? '') === 'provider-table';
+        if (empty($node['x-orderable']) || (!$providers && !is_array($node['additionalProperties'] ?? null))) return false;
+        $project = $providers;
         foreach ($node['additionalProperties']['properties'] ?? [] as $field) {
             $project = $project || ($field['x-file'] ?? '') === 'project';
         }
         $keys = ['packages', $package, ...explode('.', $path)];
-        return self::update($project ? self::PROJECT : self::LOCAL, static function (array $data) use ($keys, $from, $to, $after): ?array {
+        return self::update($project ? self::PROJECT : self::LOCAL, static function (array $data) use ($keys, $from, $to, $after, $providers): ?array {
             $entries = Tree::get($data, $keys);
+            if ($providers) $entries = External::providers($entries);
             if (!is_array($entries) || !array_key_exists($from, $entries) || !array_key_exists($to, $entries)) return null;
             if ($from === $to) return $data;
             $ordered = [];
             foreach ($entries as $key => $entry) {
-                if ($key === $from) continue;
-                if ($key === $to && !$after) $ordered[$from] = $entries[$from];
+                if ((string) $key === $from) continue;
+                if ((string) $key === $to && !$after) $ordered[$from] = $entries[$from];
                 $ordered[$key] = $entry;
-                if ($key === $to && $after) $ordered[$from] = $entries[$from];
+                if ((string) $key === $to && $after) $ordered[$from] = $entries[$from];
             }
-            Tree::put($data, $keys, $ordered);
+            Tree::put($data, $keys, $providers ? array_values($ordered) : $ordered);
             return $data;
         });
     }

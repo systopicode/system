@@ -12,6 +12,8 @@ use Systopic\System\Config\Reconcile;
 use Systopic\System\Config\Schema;
 use Systopic\System\Config\Tree;
 use Systopic\System\Panels\PanelNode;
+use Systopic\System\Tables\Medias\External;
+use Systopic\System\Media\GroupPolicy;
 
 /**
  * The configuration of this installation, built from the definitions of the
@@ -743,7 +745,7 @@ final class EnvironmentForm
         $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES);
         $v = self::$view;
         $entry = $node['additionalProperties'];
-        if (($node['x-display'] ?? '') === 'table') {
+        if (in_array($node['x-display'] ?? '', ['table', 'media-group-table'], true)) {
             self::entryTable($package, $node, $path);
             return;
         }
@@ -770,6 +772,7 @@ final class EnvironmentForm
         $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
         $entry = $node['additionalProperties'];
         $fields = array_filter($entry['properties'] ?? [], Explain::isValue(...));
+        $editSheet = ($node['x-display'] ?? '') === 'media-group-table';
         $flags = !empty($node['x-flags']);
         $orderable = !empty($node['x-orderable']);
         $file = array_any($fields, static fn(array $f): bool => ($f['x-file'] ?? '') === 'project') ? EnvironmentFile::PROJECT : EnvironmentFile::LOCAL;
@@ -778,7 +781,7 @@ final class EnvironmentForm
         echo '<tr class="envWideRow envEntries"><td colspan="4"><div class="envWide"><div class="tableScroll"><table class="envEntryTable"><thead><tr><th></th>';
         echo '<th>' . $e($flags ? 'Flag' : ($entry['title'] ?? 'Entry')) . '</th>';
         foreach ($fields as $key => $field) echo '<th>' . $e($field['title'] ?? self::label($key)) . '</th>';
-        echo '<th data-table-mobile-only>Actions</th><th></th></tr></thead><tbody>';
+        echo ($editSheet ? '' : '<th data-table-mobile-only>Actions</th>') . '<th></th></tr></thead><tbody>';
         foreach (self::names($package, $node, $path) as $name) {
             $at = [...$path, $name];
             $values = Tree::get((array) EnvironmentFile::effective($package), $at) ?? [];
@@ -787,8 +790,7 @@ final class EnvironmentForm
             $data = $base . ' data-key="' . $e($name) . '"';
             echo '<tr class="' . self::foldClass(self::keyPath($package, $at)) . '" data-fold="' . $e(self::keyPath($package, $at)) . '" data-entry="' . $e($name) . '"><td class="pageSettingDrag">';
             if ($orderable && self::writable()) {
-                echo '<i class="cmsIcon cmsIcon-grip-dots-vertical" title="Drag to reorder: ' . $e($label) . '" aria-label="Drag to reorder: ' . $e($label) . '" data-drag_type="setting"' . $data . '></i>';
-                echo '<div class="sort v insertBefore" data-drop_accept="setting" data-on_drop="moveEntryBefore"' . $data . '></div><div class="sort v insertAfter" data-drop_accept="setting" data-on_drop="moveEntryAfter"' . $data . '></div>';
+                self::entrySortControls($e($label), $data);
             }
             echo '</td>';
             echo '<td class="envEntryKey" data-table-subject><div class="envEntryHeading"><span class="envEntryName">' . $e($flags ? $label : $name) . '</span>';
@@ -801,7 +803,18 @@ final class EnvironmentForm
             echo '</div></td>';
             foreach ($fields as $key => $field) {
                 $field['title'] = ($field['title'] ?? self::label($key)) . ': ' . $name;
-                self::row($package, $field, [...$at, $key], true);
+                if ($editSheet) {
+                    echo '<td class="envControl envEntryCell">' . $e(self::mediaGroupSummary($key, (string) ($values[$key] ?? ''))) . '</td>';
+                } else {
+                    self::row($package, $field, [...$at, $key], true);
+                }
+            }
+            $edit = $editSheet
+                ? '<a class="ajax button transparent icononly" href="editEntry/?package=' . rawurlencode($package) . '&amp;entry=' . rawurlencode($name) . '" aria-label="Edit ' . $e($label) . '" title="Edit ' . $e($label) . '"><i class="cmsIcon cmsIcon-pen" aria-hidden="true"></i></a>'
+                : '';
+            if ($editSheet) {
+                echo '<td class="icons"><div class="languageRowActions">' . $edit . self::aside($package, $entry, $at, true) . '</div></td></tr>';
+                continue;
             }
             echo '<td class="envEntryMobileTools" data-table-mobile-only><div class="languageRowActions">';
             if ($flags) LanguageFlags::control($code, $label, $name . '-mobile', ['package'=>$package], true);
@@ -812,14 +825,104 @@ final class EnvironmentForm
         $pattern = (string) ($node['propertyNames']['pattern'] ?? '');
         $title = strtolower((string) ($entry['title'] ?? 'entry'));
         if ($pattern !== '' && self::writable()) {
-            $inputId = 'env-add-' . self::hintId($package, implode('.', $path));
-            echo '<tr class="envAdd"><td data-table-inline data-table-subject colspan="' . (count($fields) + 4) . '"><div class="envEntryAdd"><label for="' . $e($inputId) . '">New ' . $e($title) . '</label><input id="' . $e($inputId) . '" aria-label="Name of the new ' . $e($title) . '" name="name" pattern="' . $e(trim($pattern, '^$')) . '" placeholder="' . $e($flags ? 'de, en, fr …' : ($node['propertyNames']['description'] ?? '')) . '" autocomplete="off"><button type="button" class="button" data-on_click="addEntry"' . $base . '><i class="cmsIcon cmsIcon-plus" aria-hidden="true"></i>Add</button></div></td></tr>';
+            self::entryAddRow($package, $path, $base, $title, count($fields) + ($editSheet ? 3 : 4), [
+                'aria-label' => 'Name of the new ' . $title,
+                'pattern' => trim($pattern, '^$'),
+                'placeholder' => $flags ? 'de, en, fr …' : ($node['propertyNames']['description'] ?? ''),
+            ]);
         }
         echo '</tbody></table></div>';
         $hint = 'Drag rows to change the order on the website.';
         if ($flags) $hint .= ' Project flags replace the bundled defaults. SVG, up to 128 KB. <a class="cmsExternalLink" href="' . $e(LanguageFlags::SOURCE) . '" target="_blank" rel="noopener noreferrer">Download flags<i class="cmsIcon cmsIcon-arrow-up-right-from-square" aria-hidden="true"></i></a>';
         echo ToolView::hint($hint, 'envEntryHint');
         echo '</div></td></tr>';
+    }
+
+    private static function mediaGroupSummary(string $field, string $value): string
+    {
+        if ($field === 'file_extension') {
+            if (in_array(trim($value), ['', '*'], true)) return 'All supported types';
+            $count = count(GroupPolicy::parse($value));
+            return match ($count) { 0 => 'No supported types', 1 => '1 file type', default => $count . ' file types' };
+        }
+        if ($field === 'templates') {
+            $templates = array_filter(array_map('trim', explode(';', $value)));
+            if (in_array('__none__', $templates, true) && count($templates) === 1) return 'No templates';
+            return match (count($templates)) { 0 => 'All templates', 1 => '1 template', default => count($templates) . ' templates' };
+        }
+        return $value;
+    }
+
+    private static function entryAddRow(string $package, array $path, string $data, string $title, int $columns, array $attributes): void
+    {
+        $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES);
+        $inputId = 'env-add-' . self::hintId($package, implode('.', $path));
+        $input = '';
+        foreach ($attributes as $name => $value) $input .= ' ' . $name . '="' . $e($value) . '"';
+        echo '<tr class="envAdd"><td data-table-inline data-table-subject colspan="' . $columns . '"><div class="envEntryAdd">'
+            . '<label for="' . $inputId . '">New ' . $e($title) . '</label><input id="' . $inputId . '" name="name" autocomplete="off"' . $input . '>'
+            . '<button type="button" class="button" data-on_click="addEntry"' . $data . '><i class="cmsIcon cmsIcon-plus" aria-hidden="true"></i>Add</button></div></td></tr>';
+    }
+
+    private static function entrySortControls(string $label, string $data): void
+    {
+        echo '<i class="cmsIcon cmsIcon-grip-dots-vertical" title="Drag to reorder: ' . $label . '" aria-label="Drag to reorder: ' . $label . '" data-drag_type="setting"' . $data . '></i>';
+        echo '<div class="sort v insertBefore" data-drop_accept="setting" data-on_drop="moveEntryBefore"' . $data . '></div><div class="sort v insertAfter" data-drop_accept="setting" data-on_drop="moveEntryAfter"' . $data . '></div>';
+    }
+
+    private static function providerTable(string $package, array $field, array $path, mixed $value, ?string $target, bool $own): void
+    {
+        $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES);
+        $providers = External::providers($value);
+        $editable = self::writable() && $target === EnvironmentFile::PROJECT;
+        $base = ' data-file="' . $e($target) . '" data-package="' . $e($package) . '" data-path="' . $e(implode('.', $path)) . '"';
+        self::rows();
+        $reset = $editable && $own
+            ? '<button type="button" class="button transparent icononly" data-on_click="resetValue"' . $base . ' aria-label="Reset external providers" title="Reset external providers"><i class="cmsIcon cmsIcon-rotate-left"></i></button>'
+            : '';
+        $head = self::blockHead($e($field['title']) . self::info($field, self::definition($package, $path), self::keyPath($package, $path)), $reset);
+        echo '<tr class="envHead envSub" data-depth="2"><th colspan="4">' . $head . '</th></tr>';
+        echo '<tr class="envWideRow envEntries"><td colspan="4"><div class="envWide"><div class="tableScroll"><table class="envEntryTable"><thead><tr><th></th><th>Provider</th><th></th></tr></thead><tbody>';
+        foreach ($providers as $key => $label) {
+            $data = $base . ' data-key="' . $e($key) . '"';
+            echo '<tr data-entry="' . $e($key) . '"><td class="pageSettingDrag">';
+            if ($editable) self::entrySortControls($e($label), $data);
+            echo '</td><td data-table-subject><div class="envEntryHeading"><span class="envEntryName">' . $e($label) . '</span></div></td>';
+            echo '<td class="icons" data-table-inline><div class="languageRowActions">';
+            if ($editable && count($providers) > 1) {
+                echo '<button type="button" class="button transparent icononly" data-on_click="userConfirm" data-action="providerRemove" data-confirm="Remove ' . $e($label) . ' from the list of external providers?"' . $data
+                    . ' aria-label="Remove: ' . $e($label) . '" title="Remove: ' . $e($label) . '"><i class="cmsIcon cmsIcon-trash" aria-hidden="true"></i></button>';
+            }
+            echo '</div></td></tr>';
+        }
+        if ($editable) {
+            self::entryAddRow($package, $path, $base, 'provider', 3, ['maxlength' => 80]);
+        }
+        echo '</tbody></table></div></div></td></tr>';
+    }
+
+    private static function changeProvider(string $package, string $path, string $file, bool $add): bool
+    {
+        if ($package !== 'system' || $path !== 'media.external' || $file !== EnvironmentFile::PROJECT) {
+            return false;
+        }
+        $keys = ['packages', 'system', 'media', 'external'];
+        $label = trim((string) \http::dataset($add ? 'name' : 'key'));
+        $key = strtolower($label);
+        return EnvironmentFile::update(EnvironmentFile::PROJECT, static function (array $data) use ($add, $keys, $label, $key): ?array {
+            $providers = External::providers(Tree::get($data, $keys));
+            if ($add) {
+                if ($label === '' || strlen($label) > 80 || preg_match('/[,\x00-\x1f]/', $label) || isset($providers[$key])) {
+                    return null;
+                }
+                $providers[$key] = $label;
+            } else {
+                if (!isset($providers[$key]) || count($providers) === 1) return null;
+                unset($providers[$key]);
+            }
+            Tree::put($data, $keys, array_values($providers));
+            return $data;
+        });
     }
 
     /**
@@ -877,6 +980,10 @@ final class EnvironmentForm
         $own = is_array($v['layers'][$layer] ?? null) && Explain::has($v['layers'][$layer], $keys);
         $below = Explain::below($value['stack'], $layer);
 
+        if (($field['x-display'] ?? '') === 'provider-table') {
+            self::providerTable($package, $field, $path, $value['value'], $target, $own);
+            return;
+        }
         if ($compact) {
             echo '<td class="envControl envEntryCell"><div class="envCellValue">';
         } else {
@@ -1362,13 +1469,16 @@ final class EnvironmentForm
         $path = (string) \http::dataset('path');
         $pruned = null;
         $result = match ($action) {
+            'providerRemove' => self::changeProvider($package, $path, $file, false),
             'save' => EnvironmentFile::set($package, $path, self::posted()),
             'resetValue' => EnvironmentFile::set($package, $path, ''),
             'addFree' => trim((string) \http::dataset('key')) !== '' && EnvironmentFile::set($package, $path . '.' . trim((string) \http::dataset('key')), (string) \http::dataset('value')),
             'prune' => ($pruned = EnvironmentFile::prune()) !== false,
             'dropOrphans' => EnvironmentFile::dropOrphans(),
             'dropOrphan' => EnvironmentFile::dropOrphans((string) \http::dataset('name')),
-            'addEntry' => EnvironmentFile::addEntry($package, $path, trim((string) \http::dataset('name'))),
+            'addEntry' => $package === 'system' && $path === 'media.external'
+                ? self::changeProvider($package, $path, $file, true)
+                : EnvironmentFile::addEntry($package, $path, trim((string) \http::dataset('name'))),
             'removeBlock' => EnvironmentFile::removeBlock($package, $path),
             'moveEntryBefore', 'moveEntryAfter' => self::moveEntry($package, $path, $file, $action === 'moveEntryAfter'),
             default => null,
@@ -1384,7 +1494,7 @@ final class EnvironmentForm
         \message::confirm(match ($action) {
             'resetValue' => 'Removed. What lies below applies again.',
             'prune' => $pruned === [] ? 'Nothing to remove.' : 'Removed: ' . implode(', ', (array) $pruned) . '.',
-            'dropOrphans', 'dropOrphan', 'removeBlock' => 'Removed.',
+            'dropOrphans', 'dropOrphan', 'removeBlock', 'providerRemove' => 'Removed.',
             default => 'Saved.',
         });
         // a save changes where the value comes from: the row shows it again

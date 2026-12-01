@@ -15,18 +15,24 @@ function openContextMenu(call) {
 	const triggerEvent = call.event?.e;
 	markContextTarget(src);
 	contextMenuSource = src;
-	menuOpener = src && src.closest ? src.closest('button, a') : null;
-	$menu.css({
-		left: triggerEvent?.detail === 0 || !triggerEvent?.clientX ? (menuOpener?.getBoundingClientRect().left || 8) : triggerEvent.clientX,
-		top: (triggerEvent?.detail === 0 || !triggerEvent?.clientY ? (menuOpener?.getBoundingClientRect().bottom || 8) : triggerEvent.clientY) + window.scrollY,
-	});
+	const tile = $menu[0].matches('.mediaContextMenu') && src?.closest?.('.mmlContent li[data-mml_node_id]');
+	menuOpener = tile ? tile.querySelector('.thumbMenu') : src?.closest?.('button, a');
+	const anchor = (menuOpener || tile)?.getBoundingClientRect?.();
+	// Firefox contextmenu events can have detail=0 even after a mouse click.
+	// Keep the mouse position for a right click; keyboard openings use the tile.
+	const pointedContext = triggerEvent?.type === 'contextmenu' && (triggerEvent.clientX || triggerEvent.clientY);
+	const useClickPosition = !tile && triggerEvent?.detail !== 0;
+	const left = pointedContext && tile ? triggerEvent.clientX : (useClickPosition && triggerEvent?.clientX) || anchor?.left || 8;
+	const top = pointedContext && tile ? triggerEvent.clientY : (useClickPosition && triggerEvent?.clientY) || anchor?.bottom || 8;
+	$menu.css({left, top: top + window.scrollY});
 	$(document.body).append($menu);
 	var rect = $menu[0].getBoundingClientRect();
 	if (rect.right > window.innerWidth) {
 		$menu.css('left', Math.max(0, window.innerWidth - rect.width - 8));
 	}
 	if (rect.bottom > window.innerHeight) {
-		$menu.css('top', Math.max(0, window.innerHeight - rect.height - 8) + window.scrollY);
+		const above = (pointedContext ? top : anchor?.top) - rect.height - 4;
+		$menu.css('top', (tile && above >= 8 ? above : Math.max(0, window.innerHeight - rect.height - 8)) + window.scrollY);
 	}
 	$menu.bind('mouseup', () => {
 		setTimeout(closeAllMenus, 200);
@@ -380,7 +386,8 @@ document.addEventListener('keydown', function (event) {
         const trigger=row?.querySelector(':scope > label > .treeMenu');
         if(trigger){event.preventDefault();event.stopImmediatePropagation();trigger.click();return;}
     }
-    const menu = event.target.closest?.('ul.contextmenu,.HTMLeditorMenu,.splitApplyList.is-open,div.dropdown.contextMenu');
+    const menu = event.target.closest?.('ul.contextmenu,.HTMLeditorMenu,.splitApplyList.is-open,div.dropdown.contextMenu')
+        || (event.key === 'Escape' && document.querySelector('body > ul.mediaContextMenu'));
     if (!menu || event.target.matches('input,textarea,select,[contenteditable="true"]')) return;
     const current = event.target.closest('a,button,[role="button"]'), branch = current?.parentElement;
     const sub = branch?.classList.contains('hasChildren') && branch.querySelector(':scope > ul');
