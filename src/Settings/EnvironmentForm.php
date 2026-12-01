@@ -691,7 +691,7 @@ final class EnvironmentForm
     private static function blockHead(string $title, string $aside = '', string ...$hints): string
     {
         $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES);
-        $out = '<div class="envGroupHead"><h3>' . $title . '</h3>' . $aside . '</div>';
+        $out = '<div class="envGroupHead"><h2>' . $title . '</h2>' . $aside . '</div>';
         foreach ($hints as $hint) {
             $out .= '<small class="envHint">' . $e($hint) . '</small>';
         }

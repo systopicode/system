@@ -1,13 +1,8 @@
-<?php
-if (empty($this->backupfilestable)) {
-    $this->render('actions-bar.tpl.php');
-	echo html::section()->class('cms')->h1('No backups yet.');
-    echo '<p class="tagsHint">No backup is available for restoring this installation.</p>';
-	return;
-}
-?>
 <section class="widget is-list">
-    <header><h2>Backups</h2><?php $this->render('actions-bar.tpl.php'); ?></header>
+    <header><h2><?= empty($this->backupfilestable) ? 'No backups yet.' : 'Backups' ?></h2><?php $this->render('actions-bar.tpl.php'); ?></header>
+    <?php if (empty($this->backupfilestable)) { ?>
+    <p class="tagsHint">No backup is available for restoring this installation.</p>
+    <?php } else { ?>
     <p class="tagsHint">An archive marked complete has finished creation. Restore performs additional structure checks before replacement; a completed archive is not a tested recovery.</p>
 	<div class="tableScroll">
 		<table class="hover">
@@ -34,4 +29,5 @@ if (empty($this->backupfilestable)) {
 			</tbody>
 		</table>
 	</div>
+    <?php } ?>
 </section>

@@ -5,34 +5,17 @@ class qr {
 
 	static function svg(string $payload, int $moduleSize = 6, string $ecc = 'M'): string {
 		$payload = trim($payload);
-		if ($payload === '') {
-			return '';
-		}
-		if (!self::ensureBarcodeLibLoaded()) {
-			return '';
-		}
+		if ($payload === '' || !class_exists(\Com\Tecnick\Barcode\Barcode::class)) return '';
 		$ecc = strtoupper(trim($ecc));
-		if (!in_array($ecc, ['L', 'M', 'Q', 'H'], true)) {
-			$ecc = 'M';
-		}
-		try {
-			$barcode = new TCPDF2DBarcode($payload, 'QRCODE,' . $ecc);
-			$array = $barcode->getBarcodeArray();
-		} catch (Throwable $e) {
-			return '';
-		}
-		if (
-			!is_array($array)
-			|| empty($array['num_rows'])
-			|| empty($array['num_cols'])
-			|| empty($array['bcode'])
-		) {
-			return '';
-		}
+		if (!in_array($ecc, ['L', 'M', 'Q', 'H'], true)) $ecc = 'M';
 		$moduleSize = max(1, $moduleSize);
-		// currentColor, so the theme's main colour paints the modules.
-		// A hardcoded black read as text colour on one theme and brand on another.
-		return str_replace('#111111', 'currentColor', $barcode->getBarcodeSVGcode($moduleSize, $moduleSize, '#111111'));
+		try {
+			$barcode = (new \Com\Tecnick\Barcode\Barcode())->getBarcodeObj('QRCODE,' . $ecc, $payload, -$moduleSize, -$moduleSize, '#111111');
+			// Keep theme colours and the existing SVG helpers for every QR use.
+			return str_replace('#111111', 'currentColor', $barcode->getInlineSvgCode());
+		} catch (\Throwable $e) {
+			return '';
+		}
 	}
 
 	static function svgMarkup(string $payload, int $moduleSize = 6, string $ecc = 'M', string $className = 'qr-code'): string {
@@ -301,28 +284,4 @@ class qr {
 		}, $svg, 1) ?? $svg;
 	}
 
-	private static function ensureBarcodeLibLoaded(): bool {
-		if (class_exists('TCPDF2DBarcode', false)) {
-			return true;
-		}
-
-		$candidates = [];
-		if (fs::$sysRoot !== null && fs::$sysRoot->exists) {
-			$candidates[] = fs::toNative(rtrim((string) fs::$sysRoot, '/') . '/vendor/tecnickcom/tcpdf/tcpdf_barcodes_2d.php');
-		}
-		if (fs::$projectRoot !== null && fs::$projectRoot->exists) {
-			$candidates[] = fs::toNative(rtrim((string) fs::$projectRoot, '/') . '/vendor/tecnickcom/tcpdf/tcpdf_barcodes_2d.php');
-		}
-		$candidates[] = dirname(__DIR__, 2) . '/vendor/tecnickcom/tcpdf/tcpdf_barcodes_2d.php';
-
-		foreach ($candidates as $file) {
-			if (fs::isFile($file)) {
-				require_once $file;
-				if (class_exists('TCPDF2DBarcode', false)) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
 }

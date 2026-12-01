@@ -53,6 +53,19 @@ namespace {
         expect(count($manifest['icons']) === 4, 'standard and maskable icons remain available');
         expect($manifest['start_url'] === '/project/public/admin/' && $manifest['scope'] === '/project/public/admin/', 'installed app opens within the CMS scope');
         expect(str_contains(WebApp::href(), '?v='), 'manifest discovery invalidates old metadata');
+        set_error_handler(static function (int $code, string $message, string $file, int $line): never {
+            throw new ErrorException($message, 0, $code, $file, $line);
+        });
+        try {
+            $render = new ReflectionMethod(WebApp::class, 'iconPng');
+            foreach ([false, true] as $mask) {
+                $png = $render->invoke(null, fs::$sysRoot . 'public/img/favicons/android-chrome-512x512.png', 192, $mask);
+                $size = getimagesizefromstring($png);
+                expect($size !== false && $size[0] === 192 && $size[1] === 192 && $size['mime'] === 'image/png',
+                    ($mask ? 'maskable' : 'standard') . ' CMS icon renders without PHP warnings or deprecations');
+            }
+        } finally { restore_error_handler(); }
+
     } finally {
         foreach (glob(fs::$siteRoot . 'overrides/css/*') ?: [] as $file) unlink($file);
         foreach (glob(fs::$siteRoot . 'overrides/img/favicons/*') ?: [] as $file) unlink($file);

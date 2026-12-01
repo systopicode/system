@@ -321,15 +321,17 @@ body.cms .cmslightbox .cmsBox > header{
 	min-width: 0;
 }
 
+.widget > header h2,
+.widget > summary h2,
 .cmslightbox section > main .cmsBox h2,
-.cmsBox h2{
+.cms .cmsBox h2{
 	margin: 0;
 	padding: 0;
 	border: 0;
-	font-size: 0.95rem;
+	font-size: 1rem;
 	font-weight: 700;
 	letter-spacing: 0;
-	line-height: 1.3;
+	line-height: 1.4;
 	text-transform: none;
 	color: var(--cmsTextColor);
 }
@@ -662,7 +664,7 @@ body.cms .cmslightbox .cmsBox > header{
 
 .cms .themeContrast { background:var(--cmsCanvas); margin:0; padding:0; border:0; border-top:1px solid var(--cmsLine); border-radius:0; box-shadow:none; }
 .cms .themeContrast > summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-weight:600; padding:0 var(--cmsCardPadding); min-height:3rem; }
-.cms .themeContrast > summary h3 { margin:0; font-size:1rem; }
+.cms .themeContrast > summary > h2 { flex:1 1 auto; min-width:0; font-size:.875rem; font-weight:600; }
 .cms .themeContrast > main { padding:var(--cmsCardPadding); }
 .cms .themeContrast > main > .tagsHint { margin-bottom:1rem; }
 

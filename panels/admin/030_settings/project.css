@@ -239,7 +239,7 @@
 }
 
 .projectFiles > .widget > header h2,
-.projectFiles .projectBar h3{
+.projectFiles .projectBar h2{
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
@@ -266,7 +266,7 @@
     border-top: 1px solid var(--cmsLine);
 }
 
-.projectFiles .projectBar h3{
+.projectFiles .projectBar h2{
     margin: 0;
     font-size: 0.8125rem;
     font-weight: 700;
@@ -715,7 +715,7 @@ body:has(> .projectTemplatesMenu.is-sheet)::after{
 /* Environment: one row per value - label, field, where it comes from, actions.
    See .cursor/plans/settings-gui.plan.md. */
 .envSettings .widget > header h2 small,
-.envSettings .projectBar h3 small { display:block; margin-top:.1rem; font-size:.6875rem; font-weight:500; color:var(--cmsMuted); }
+.envSettings .projectBar h2 small { display:block; margin-top:.1rem; font-size:.6875rem; font-weight:500; color:var(--cmsMuted); }
 /* one table for the package, every block of the first level a card in it
    (tbody.tableWidget, gui.md: tableWidgets): the columns line up in all cards */
 section.cms:has(> .envSettings) { display:flex; flex-direction:column; }
@@ -814,9 +814,9 @@ body.cms .envSettings .tableWidgets.stacked.is-foldable > table.tableWidgetGrid 
 /* a hint wraps at the width of the table, it does not widen it */
 .envSettings tr.envHead .envHint { width:0; min-width:100%; }
 .envSettings .envGroupHead { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .75rem; }
-.envSettings .envGroupHead h3 { flex:1 1 auto; min-width:0; margin:0; font-size:1rem; font-weight:700; line-height:1.4; color:var(--cmsTextColor); overflow-wrap:anywhere; }
-.envSettings tr.envSub .envGroupHead h3 { font-size:.875rem; font-weight:600; }
-.envSettings .envGroupHead h3 small { display:inline; margin-left:.5rem; font-size:.75rem; font-weight:500; color:var(--cmsMuted); }
+.envSettings .envGroupHead h2 { flex:1 1 auto; min-width:0; margin:0; font-size:1rem; font-weight:700; line-height:1.4; color:var(--cmsTextColor); overflow-wrap:anywhere; }
+.envSettings tr.envSub .envGroupHead h2 { font-size:.875rem; font-weight:600; }
+.envSettings .envGroupHead h2 small { display:inline; margin-left:.5rem; font-size:.75rem; font-weight:500; color:var(--cmsMuted); }
 .envSettings .envGroupHead .envNote { display:inline; margin:0; }
 .envSettings .envGroupHead .button { margin:0; }
 .envSettings .envHint { display:block; margin-top:.15rem; font-size:.75rem; font-weight:400; color:var(--cmsMuted); }
@@ -923,8 +923,8 @@ body .envTip small { display:block; margin-top:.3rem; color:inherit; opacity:.75
 }
 
 /* the (i) of a heading must not take its size: a deeper line pushed the title up */
-.envSettings :is(h2, h3) .envInfo { margin:0 0 0 .3rem; font-size:.8125rem; line-height:1; }
-.envSettings :is(h2, h3) .envInfo i { font-size:.8125rem; line-height:1; vertical-align:0; }
+.envSettings h2 .envInfo { margin:0 0 0 .3rem; font-size:.8125rem; line-height:1; }
+.envSettings h2 .envInfo i { font-size:.8125rem; line-height:1; vertical-align:0; }
 @media (max-width: 640px) {
     /* folded into cards: the head stays a full row on top */
     .envSettings .tableScroll.stacked tr.envHead { display:block; padding:0; }

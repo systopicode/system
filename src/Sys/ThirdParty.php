@@ -36,7 +36,8 @@ final class ThirdParty
             ['jsQR 1.4.0', 'Cosmo Wolfe, Jefff Nelson and contributors', 'Apache-2.0', 'https://github.com/cozmo/jsQR', ['jsqr-Apache-2.0.txt']],
             ['WebAuthn (lbuchs/webauthn)', 'Lukas Buchs; Thomas Bleeker (CBOR / ByteBuffer)', 'MIT', 'https://github.com/lbuchs/WebAuthn', ['webauthn-MIT.txt']],
             ['Inter', 'The Inter Project Authors', 'SIL Open Font License 1.1', 'https://github.com/rsms/inter', ['Inter-OFL.txt']],
-            ['TCPDF', 'Nicola Asuni / Tecnick.com and the contributors identified in its source', 'LGPL-3.0-or-later', 'https://github.com/tecnickcom/TCPDF', ['tcpdf-LGPL.txt', 'GPL-3.0.txt']],
+            ['tc-lib PDF, font and barcode libraries', 'Nicola Asuni / Tecnick.com and the contributors identified in each package', 'LGPL-3.0-or-later', 'https://github.com/tecnickcom/tc-lib-pdf', ['tc-lib-LGPL.txt', 'GPL-3.0.txt']],
+            ['Core 14 font metrics', 'Adobe Systems Incorporated; font trademark holders named in the notice', 'Adobe AFM permission notice', 'https://github.com/tecnickcom/tc-font-core14-afms', ['Core14-AFM-NOTICE.txt']],
         ];
         $items[] = ['systopic/db', 'systopic GmbH', 'Package licence', '', ['systopic-db-LICENSE.txt']];
         if (class_exists(\Systopic\Relay\Relay::class)) $items[] = ['systopic/relay', 'systopic GmbH', 'Package licence', '', ['systopic-relay-LICENSE.txt']];

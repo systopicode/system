@@ -92,6 +92,14 @@
     "Phosphor-MIT.txt": {
       "source": "https://registry.npmjs.org/@phosphor-icons/core/-/core-2.1.1.tgz (package/LICENSE)",
       "sha256": "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2"
+    },
+    "tc-lib-LGPL.txt": {
+      "source": "tecnickcom/tc-lib-pdf 8.85.1 LICENSE (also used by the tc-lib font and barcode libraries)",
+      "sha256": "d22e33df461b9fc706ae8c3ece6270b4eba2bb4346a9f52dbed6d11c0be5d76b"
+    },
+    "Core14-AFM-NOTICE.txt": {
+      "source": "tecnickcom/tc-font-core14-afms LICENSE and AFM copyright notices; metrics converted by tc-lib-pdf-font 4.9.3",
+      "sha256": "2b2d56b3451121b8e816a2b2c5b8336eec52dcd06130a9686d2015145558e4b6"
     }
   }
 }

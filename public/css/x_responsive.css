@@ -816,8 +816,8 @@ body.cms > .cmsMobileHeader > .cmsMobileMenuClose, body.cms > .cmsMobileHeader >
 		min-height: 0; margin: 0; padding: .65rem .75rem; background: var(--cmsCanvas); border: 0; border-bottom:1px solid var(--cmsLine);
 	}
 	body.cms > main > div.content .projectFiles .widget:first-of-type > header { margin-top: 0; }
-	body.cms > main > div.content .projectFiles :is(.widget > header h2, .projectBar h3) {
-		margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.3;
+	body.cms > main > div.content .projectFiles :is(.widget > header h2, .projectBar h2) {
+		margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.4;
 	}
 	body.cms > main > div.content .projectFiles .envPick {
 		width: 100%; max-width: none; margin: 0.15rem 0 0.35rem;

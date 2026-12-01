@@ -9,8 +9,10 @@ composer require systopic/system
 
 Requires PHP 8.4 and [systopic/db](https://github.com/systopicode/db).
 External PHP libraries are installed exclusively by Composer: `lbuchs/webauthn`
-for passkeys, `dicebear/core` 10.6.0 for local avatars and `tecnickcom/tcpdf`
-for PDF output. No embedded PHP-library fallback is shipped.
+for passkeys, `dicebear/core` 10.6.0 for local avatars, `tecnickcom/tc-lib-pdf`
+for PDF output and `tecnickcom/tc-lib-barcode` for QR codes. Standard PDF font
+metrics are shipped with their Adobe notices; imported project fonts are cached
+in the project var/cache folder. No embedded PHP-library fallback is shipped.
 
 Before deploying this change to an existing project, run `composer update
 systopic/system --with-all-dependencies` in that project to refresh its lock

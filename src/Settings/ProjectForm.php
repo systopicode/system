@@ -109,7 +109,7 @@ final class ProjectForm
                     $repeat = strcasecmp($heading, (string) $name) === 0;
                     echo '<div class="projectBar">';
                     if (!$repeat) {
-                        echo '<h3>' . $e($heading) . '</h3>';
+                        echo '<h2>' . $e($heading) . '</h2>';
                     }
                     self::addButton($which, $group);
                     echo '</div>';
