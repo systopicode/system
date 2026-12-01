@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" role="img" aria-label="fluxo">
-	<path d="M129 33L129 49 Q129 55 123 55L72 55 Q69 55 66.88 57.12L38.74 85.26 Q34.5 89.5 30.26 85.26L20.95 75.95 Q16 71 20.95 66.05L55.76 31.24 Q60 27 66 27L123 27 Q129 27 129 33Z" fill="#ffffff"/>
-	<rect x="90" y="63" width="39" height="24.5" rx="7" fill="#fcb60c"/>
-	<rect x="42" y="93" width="65.5" height="30" rx="6.5" fill="#ffffff"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Ebene_1" xmlns="http://www.w3.org/2000/svg" width="150" height="150" version="1.1" viewBox="0 0 150 150">
+  <!-- Generator: Adobe Illustrator 31.0.0, SVG Export Plug-In . SVG Version: 2.1.5 Build 84)  -->
+  <path d="M122.45,27.63h-57.11c-.29,0-.57.06-.86.09-2.23-.31-4.58.37-6.29,2.09l-36.27,36.26c-2.91,2.91-2.91,7.63,0,10.54l9.79,9.78c2.9,2.91,7.62,2.91,10.53,0l30.02-30.02h50.19c4.32,0,7.81-3.49,7.81-7.81v-13.12C130.26,31.13,126.77,27.63,122.45,27.63Z" fill="#fff"/>
+  <rect x="42.75" y="93.63" width="66.19" height="28.74" rx="7.45" ry="7.45" fill="#fff"/>
+  <rect x="90.6" y="63.62" width="39.67" height="23.59" rx="7.45" ry="7.45" fill="#fcb60c"/>
 </svg>

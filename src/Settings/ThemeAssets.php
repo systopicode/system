@@ -238,7 +238,9 @@ final class ThemeAssets
                 continue;
             }
             if (!self::isOverride($path)) {
-                $fallback ??= $name;
+                if ($fallback === null || $name === ($spec['svg'] ?? null)) {
+                    $fallback = $name;
+                }
                 continue;
             }
             $time = (int) filemtime(\fs::toNative($path));
