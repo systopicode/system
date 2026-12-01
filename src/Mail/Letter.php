@@ -68,7 +68,7 @@ final class Letter
 
     private static function logoImage(string $slot): string
     {
-        $href = \Systopic\System\Settings\ThemeAssets::href($slot);
+        $href = \Systopic\System\Settings\ThemeAssets::mailWordmarkHref($slot);
         if ($href === '') return '';
         $src = \http::$hostUrl . $href;
         return '<img src="' . htmlspecialchars($src, ENT_QUOTES) . '" alt="fluxo" width="160" style="display:block;margin:0 auto;border:0;height:auto;">';

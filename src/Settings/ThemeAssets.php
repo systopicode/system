@@ -175,6 +175,12 @@ final class ThemeAssets
         return $file === null ? '' : Packages::panelAssetHref($file);
     }
 
+    /** Preserves project branding and uses a PNG for the bundled wordmarks in email. */
+    public static function mailWordmarkHref(string $slot): string
+    {
+        return self::projectHref($slot) ?? Packages::panelAssetHref(self::SLOTS[$slot]['file']);
+    }
+
     public static function path(string $slot): ?string
     {
         $file = self::served($slot);
@@ -238,7 +244,8 @@ final class ThemeAssets
                 continue;
             }
             if (!self::isOverride($path)) {
-                if ($fallback === null || $name === ($spec['svg'] ?? null)) {
+                // A bundled wordmark PNG is reserved for email. Project overrides may still use it.
+                if ($fallback === null && $name === ($spec['svg'] ?? $name)) {
                     $fallback = $name;
                 }
                 continue;
