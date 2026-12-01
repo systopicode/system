@@ -308,6 +308,12 @@ Without it, `http::refresh()` emits a `Refresh:` HTTP header instead of a
   `$GLOBALS['__cli_session_merge']` and merged into `$_SESSION` later by
   the loader once the session is started. Don't expect the keys to be
   visible before that.
+- **Action payloads go into buckets.** The client sends a PUT body with
+  `form` (a submitted form → `http::posted()`), `dataset` (the data-*
+  attributes → `http::dataset()`) and `values` (the control's name/value →
+  `http::values()`). A flat `"put": {"label": "x"}` reaches none of them
+  (symptom: "Give this setting a name." although a label was sent). Use
+  `"put": {"form": {…}}`, `"put": {"dataset": {…}, "values": {…}}`.
 - **`@file` resolution order.** Literal cwd-path → `public/var/cursor/` →
   `public/`. Pass the absolute path under `agents/tmp/` (§2) and there is
   nothing to disambiguate; a relative name may pick up a stale copy in an

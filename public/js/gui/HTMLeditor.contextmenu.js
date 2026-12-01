@@ -509,6 +509,18 @@ var contextMenuWW = function (params, event) {
             });
 
 	}
+	// Mouse: a medium copied in the library (its menu, "Copy to clipboard") goes in at the caret.
+	if (editorPointer !== 'touch' && !mediaBar && editorRange && sys.pagesMedia?.hasClipboard()) {
+		const editor = wysiwygOf(target);
+		if (editor && editor.dataset.drop_accept?.split(/\s+/).includes('media') && editor.dataset.on_drop) {
+			const range = editorRange.cloneRange();
+			const button = $('<button type="button" data-cms-action title="Paste media" aria-label="Paste media"></button>')
+				.append($('<i class="cmsIcon cmsIcon-copy"></i>'));
+			button.on('pointerdown', event => event.preventDefault());
+			button.on('click', () => { closeAllMenus(); sys.pagesMedia.paste(editor, range); });
+			$('<li>').append(button).appendTo(ul);
+		}
+	}
 	$.each(params, function (key, item) {
 		if (item.active === false) {
 			return;

@@ -84,6 +84,13 @@ final class Media
     public int $height { get => (int) $this->row->height; }
     public ?string $backgroundType { get => $this->row->backgroundType; }
 
+    /** How long a video plays, in seconds (of the original) - null for anything else or when it cannot be told. */
+    public ?float $duration {
+        get => str_starts_with((string) $this->mimetype, 'video/')
+            ? \Systopic\System\Media\VideoDuration::of(Files::originalPath($this->row))
+            : null;
+    }
+
     // -------------------------------------------------------------- crops
 
     /**
