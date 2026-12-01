@@ -6,10 +6,12 @@ namespace Systopic\System\Tables\Medias;
 
 use Systopic\Db\Schema\Schema;
 use Systopic\Db\Scope;
+use Systopic\System\Tables\Junctions\Model as Junction;
 use Systopic\System\Tables\MediaCrops\Model as Crop;
+use Systopic\System\Tables\TagsInNodes\Model as TagInNode;
 
 /**
- * Deleting media — row, node, crops, files; and whatever else named it, through
+ * Deleting media — row, node, crops, setting values, tags, files; and whatever else named it, through
  * the hook `mediaRemoved` (systopic/cms clears the pages' share images).
  *
  * The legacy action deleted only the node, and not even that: `cms_medias`
@@ -42,16 +44,22 @@ final class Removal
         $ids = array_map(static fn(Model $m): int => (int) $m->id, $media);
         $nodeIds = array_values(array_filter(array_map(static fn(Model $m): ?int => $m->relationId('node'), $media)));
         $crops = Schema::tableNameOf(Crop::class);
-        $connection->transactional(static function () use ($scope, $connection, $uow, $crops, $ids, $nodeIds): void {
+        // what points at the nodes: their foreign keys refuse the delete otherwise
+        $byNode = [Schema::tableNameOf(Junction::class) => 'junction_node_id', Schema::tableNameOf(TagInNode::class) => 'tin_node_id'];
+        $connection->transactional(static function () use ($scope, $connection, $uow, $crops, $byNode, $ids, $nodeIds): void {
             $marks = implode(',', array_fill(0, count($ids), '?'));
             $connection->run("DELETE FROM $crops WHERE media_crop_media_id IN ($marks)", $ids);
             if ($nodeIds !== []) {
+                $nodeMarks = implode(',', array_fill(0, count($nodeIds), '?'));
+                foreach ($byNode as $table => $column) {
+                    $connection->run("DELETE FROM $table WHERE $column IN ($nodeMarks)", $nodeIds);
+                }
                 // in the same transaction: what points at the media nodes
                 \Systopic\System\Sys\Hooks\Hooks::emit('mediaRemoved', $scope, $nodeIds);
             }
             $uow->commit();
         });
-        $scope->results->invalidate([$crops]);
+        $scope->results->invalidate([$crops, ...array_keys($byNode)]);
         foreach ($media as $m) {
             Files::remove($m);
         }
