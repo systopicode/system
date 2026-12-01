@@ -77,7 +77,7 @@ sys.initEvents = function ($set, oneventcomplete, exclude) {
 
 	/**** AJAX FORM ELEMENTS - SUBMIT SINGLE ****/
 	$set.findInSet('input[type="checkbox"].ajax').bind('change', sys.processEvent);
-	$set.findInSet('input[type="radio"].ajax,input[type="submit"].ajax,input[type="button"].ajax,button.ajax').not('button[data-cms-action]').bind('click keypress', sys.processEvent);
+	$set.findInSet('input[type="radio"].ajax,input[type="submit"].ajax,input[type="button"].ajax,button.ajax').not('button[data-cms-action],button[data-href]:not([data-on_click],[onclick])').bind('click keypress', sys.processEvent);
     $set.findInSet('button.ajax[data-cms-action]').not('[data-on_click],[onclick],[data-href]').bind('click', sys.processEvent);
 	$set.findInSet('select.ajax').not('[multiple]').bind('change', sys.processEvent);
 	$set.findInSet('select.ajax[multiple]').bind('click', sys.processEvent); // uncheck selected

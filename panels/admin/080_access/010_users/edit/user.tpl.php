@@ -64,7 +64,7 @@ if ($heading === '') {
 </header>
 <nav class="dashTabs userTabs" role="tablist">
 	<?php foreach ($tabs as $key => $label) { ?>
-		<button type="button" role="tab" data-href="<?= $e($editor->child($key)->href . '?user_id=' . (int) $user->id) ?>" data-tab="<?= $key ?>" aria-selected="<?= $key === $tab ? 'true' : 'false' ?>"><?= $label ?></button>
+		<button type="button" class="ajax" role="tab" data-href="<?= $e($editor->child($key)->href . '?user_id=' . (int) $user->id) ?>" data-tab="<?= $key ?>" aria-selected="<?= $key === $tab ? 'true' : 'false' ?>"><?= $label ?></button>
 	<?php } ?>
 </nav>
 <main class="userEdit userTab-<?= $e($tab) ?>">
