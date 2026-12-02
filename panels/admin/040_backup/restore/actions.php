@@ -146,7 +146,7 @@ switch ($this->action) {
 		$zip->open($zipFileName);
 		$zipname = $mediaDir . '.zip';
 		fs::fsMkdir($tmpdirpath . 'media/' . $mediaDir);
-		fs::file_put_contents($tmpdirpath . $zipname, $zip->getFromName($zipname));
+		\Systopic\System\Backup\Archive::copyEntryToFile($zip, $zipname, $tmpdirpathNative . $zipname);
 		$mzip = new ZipArchive();
 		$mzip->open($tmpdirpathNative . $zipname);
 		$folder = '';
@@ -157,8 +157,7 @@ switch ($this->action) {
 				fs::fsMkdir($tmpdirpath . 'media/' . $mediaDir . '/' . $mfolder);
 				$folder = $mfolder;
 			}
-			$mediafile = $mzip->getFromIndex($index);
-			fs::file_put_contents($tmpdirpath . 'media/' . $mediaDir . '/' . $folder . '/' . $mfile, $mediafile);
+			\Systopic\System\Backup\Archive::copyEntryToFile($mzip, $mentryname, fs::toNative($tmpdirpath . 'media/' . $mediaDir . '/' . $folder . '/' . $mfile));
 		}
 		$mzip->close();
 		fs::unlinkFile($tmpdirpath . $zipname);
