@@ -454,19 +454,19 @@ body.cms:not(.pages) > main > div.content > .flexRow > .flexColumn > section.cms
 }
 
 /**************************SPALTEN***********************/
-.cms .layout{
+.cms .layout:not(:where(.cmsContent *)){
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
 }
 
-.cms .layout .row{
+.cms .layout .row:not(:where(.cmsContent *)){
     width: 100%;
 }
 
-.cms .layout .layout,
-.cms div.cmslightboxContent .layout{
+.cms .layout .layout:not(:where(.cmsContent *)),
+.cms div.cmslightboxContent .layout:not(:where(.cmsContent *)){
     padding: 0;
 }
 
