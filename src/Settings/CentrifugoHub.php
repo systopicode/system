@@ -12,17 +12,65 @@ namespace Systopic\System\Settings;
 final class CentrifugoHub
 {
     /**
-     * @return array{installed: bool, configured: bool, running: bool}
+     * @return array{installed: bool, configured: bool, running: bool, managed: bool, missing: ?array}
      */
     public static function status(): array
     {
         $home = self::home();
         $config = self::readConfig();
+        $managed = self::linuxAdmin('status');
+        if ($managed !== null) {
+            return ['installed' => true, 'managed' => true, ...$managed];
+        }
         return [
+            'managed' => false,
+            'missing' => $config === null ? null : self::missingNamespaces($config),
             'installed' => $home !== null && is_executable($home . '/.centrifugo/centrifugo'),
             'configured' => $config !== null,
             'running' => self::running($config),
         ];
+    }
+
+    /** Missing names and restrictive existing definitions stay distinct in the repair helper. */
+    public static function missingNamespaces(array $config): array
+    {
+        $required = [
+            'data' => ['allow_subscribe_for_client', 'allow_subscribe_for_anonymous'],
+            'user' => ['allow_subscribe_for_client', 'allow_user_limited_channels'],
+            'device' => ['allow_subscribe_for_client'],
+        ];
+        $missing = [];
+        foreach ($required as $name => $flags) {
+            $matches = array_values(array_filter($config['channel']['namespaces'] ?? [], static fn($item) => is_array($item) && ($item['name'] ?? '') === $name));
+            if (count($matches) !== 1 || array_filter($flags, static fn($flag) => ($matches[0][$flag] ?? false) !== true)) $missing[] = $name;
+        }
+        return $missing;
+    }
+
+    /** Fixed arguments only; no config paths, keys or commands come from the request. */
+    public static function repairNamespaces(): bool
+    {
+        $result = self::linuxAdmin('repair');
+        return $result !== null && ($result['running'] ?? false) && ($result['missing'] ?? null) === [];
+    }
+
+    private static function linuxAdmin(string $action): ?array
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || !in_array($action, ['status', 'repair'], true)
+            || !function_exists('proc_open')) return null;
+        $pipes = [];
+        $process = @proc_open(['/usr/bin/sudo', '-n', '/usr/local/libexec/fluxo-relay-hub', $action], [0 => ['pipe','r'], 1 => ['pipe','w'], 2 => ['pipe','w']], $pipes);
+        if (!is_resource($process)) return null;
+        fclose($pipes[0]);
+        $raw = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        $code = proc_close($process);
+        $data = json_decode((string) $raw, true);
+        if ($code !== 0 || !is_array($data) || !is_bool($data['configured'] ?? null) || !is_bool($data['running'] ?? null)
+            || !is_array($data['missing'] ?? null) || array_diff($data['missing'], ['data', 'user', 'device'])) return null;
+        return array_intersect_key($data, array_flip(['configured', 'running', 'missing']));
     }
 
     /** A Mac can install the hub from here. A server uses its own script. */
@@ -176,11 +224,8 @@ final class CentrifugoHub
     private static function readConfig(): ?array
     {
         $home = self::home();
-        if ($home === null) {
-            return null;
-        }
-        $path = $home . '/.centrifugo/config.json';
-        if (!is_readable($path)) {
+        $path = PHP_OS_FAMILY === 'Linux' ? '/etc/centrifugo/config.json' : ($home !== null ? $home . '/.centrifugo/config.json' : '');
+        if (!@is_readable($path)) {
             return null;
         }
         try {

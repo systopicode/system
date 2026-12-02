@@ -121,6 +121,17 @@ try {
     check('an optional block goes', EnvironmentFile::removeBlock('system','mail') && $value(['system','mail'])===null);
     check('a block that is not optional stays', !EnvironmentFile::removeBlock('system','debug'));
 
+    // Required channel types must include their subscription permissions.
+    $requiredHub = ['channel' => ['namespaces' => [
+        ['name'=>'data','allow_subscribe_for_client'=>true,'allow_subscribe_for_anonymous'=>true],
+        ['name'=>'user','allow_subscribe_for_client'=>true,'allow_user_limited_channels'=>true],
+    ]]];
+    check('older hub reports device as missing', CentrifugoHub::missingNamespaces($requiredHub) === ['device']);
+    $requiredHub['channel']['namespaces'][] = ['name'=>'device','allow_subscribe_for_client'=>true];
+    check('all required channel types and permissions are ready', CentrifugoHub::missingNamespaces($requiredHub) === []);
+    $requiredHub['channel']['namespaces'][2]['allow_subscribe_for_client'] = false;
+    check('existing name without permission is incomplete', CentrifugoHub::missingNamespaces($requiredHub) === ['device']);
+
     // the hub
     $origins = CentrifugoHub::projectOrigins([['serverName'=>'dev.local','serverIp'=>'192.168.10.66','path'=>'/project/'],['serverName'=>'dev.local'],['serverName'=>'evil.test/path'],['serverName'=>'*.test'],['serverIp'=>'::1']], 'https');
     check('addresses deduplicate, include IP and exclude paths and wildcards', $origins===['https://dev.local','https://192.168.10.66','https://[::1]']);

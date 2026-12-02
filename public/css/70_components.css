@@ -1015,7 +1015,12 @@ body.cms .widget > header :is(h1,h2) { white-space:normal; overflow:visible; tex
 .cms .userList .roles { display:flex; flex-wrap:wrap; width:auto; max-width:13rem; }
 .cms .userList table { table-layout:fixed; width:100%; }
 .cms .userList td { overflow-wrap:anywhere; white-space:normal; min-width:0; }
-.cms .userList th:first-child { width:2rem; }
+/* Beat the generic empty marker heading (1%) and first-cell edge padding.
+   Fixed table layout otherwise leaves less room than the status dot needs. */
+.cms .userList .tableScroll:not(.stacked) > table > thead > tr > th:first-child:empty,
+.cms .userList .tableScroll:not(.stacked) > table > tbody > tr > td.userStatusCell:first-child {
+ width:2rem; padding-inline:.5rem; text-align:center;
+}
 .cms .userList th:last-child { width:8.5rem; }
 .cms .userListIdentity { min-width:0; max-width:100%; }
 .cms .userList .userListName { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
