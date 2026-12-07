@@ -519,16 +519,14 @@ rather than combining gaps with card margins.
 - Every list page has a one-line hint under the `h1`
   (`<p class="tagsHint">The pen opens the user.</p>`).
 
-## 8. `_legacy/`
+## 8. Dead code
 
-Nothing is deleted outright. Dead files and rules move to `_legacy/` in the
-same package, under their original path, and are no longer loaded:
+Dead files and CSS rules are deleted, not archived. Git is the archive: say
+in the commit message what went and why, so `git log -- <path>` finds it.
+Do not create a `_legacy/` folder or a collection file of dead rules. Both
+were removed in 2026-12.
 
-- `system/_legacy/public/css/dead-rules.css` — CSS rules whose classes no
-  template or script uses anymore (grouped by source file).
-- `system/_legacy/public/js/admin/`, `_legacy/lib/…`.
-
-Outdated assets are deleted, not kept: old fonts, old icon sets. Only
+Outdated assets are deleted as well: old fonts, old icon sets. Only
 `cmsIcon` and `cmsIcon cmsIcon-duotone` have a font — `cmsIcon-light`,
 `cmsIcon-solid` etc. fall back to the regular glyphs, so do not use them.
 
