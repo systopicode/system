@@ -123,9 +123,29 @@ Server, der noch keinen Namen hat. Ausführen verbraucht den Token nicht.
   denselben Aufruf mit der Antwort (Schlüssel der Frage in `SYSTOPIC_SETUP_CONFIRMED`).
 - Ist `proc_open` gesperrt oder kein CLI-PHP zu finden, sagt die Seite das und nennt den
   Befehl für die Konsole.
-- Bisher trägt nur `vendor/systopic/system/bin/config.php` `@setup`. Es fragt, bevor es
-  eine schon benannte Installation umbenennt (`--adopt`) und bevor es `config.json`
-  ändert (`--import-settings`).
+- `@setup` tragen `vendor/systopic/system/bin/config.php` und `bin/database.php`.
+  config.php fragt, bevor es eine schon benannte Installation umbenennt (`--adopt`) und
+  bevor es `config.json` ändert (`--import-settings`).
+
+### Datenbank umbenennen — `bin/database.php` (seit 2026-12-04)
+
+Gilt für die Verbindung `main`, so wie `config.json` und `config.local.json` sie angeben.
+
+| Aufruf | tut |
+|---|---|
+| `--status` | Name, Anzahl der Tabellen, Views/Trigger/Routinen/Events. Schreibt nichts. |
+| `--rename=<name>` | legt `<name>` an (gleicher Zeichensatz), wenn es die DB nicht gibt, verschiebt alle Tabellen mit **einem** `RENAME TABLE alt.x TO neu.x, …` (atomar, nichts wird kopiert, Fremdschlüssel gehen mit) und schreibt den Namen nach `config.local.json` (`packages.db.connections.main.name`, vorher Sicherung nach `var/config-backup/<zeit>/`). Die alte DB bleibt leer zurück. |
+| `--drop=<name>` | löscht eine **leere** DB, nie die von `main`. |
+
+- Bricht vorher ab, wenn das Ziel nicht leer ist oder die alte DB Views, Trigger, Routinen
+  oder Events hat. Die gehen mit `RENAME TABLE` nicht mit.
+- Fragt vor dem Verschieben und vor dem Löschen (`ScriptRun::confirm`).
+- **Plesk:** Meist darf der DB-User keine Datenbank anlegen. Dann ändert das Skript
+  nichts und sagt: `<name>` im Panel für denselben User anlegen und noch einmal starten.
+  Die leere alte DB wird dort auch im Panel gelöscht.
+- Logik: `Systopic\Db\RenameDatabase` (systopic/db).
+- Den Projektordner benennt der Projektmanager um (Stift in der Projektzeile, siehe
+  `packages/tools/.cursor/docs/projects-tools-erweitern.md`).
 
 ## Recovery-Modus (seit 2026-10-22)
 
