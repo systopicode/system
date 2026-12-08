@@ -34,8 +34,9 @@ passt nicht zusammen.
 - **Welche Repos:** die Ordner des Workspace, die ein `.git` haben, und nicht
   alles unter `packages/`. Für Claude sind das das Arbeitsverzeichnis und die
   „Additional working directories“. Die Quelle ist
-  `<Wurzel>\ide\cursor.files\<name>.code-workspace` (`"path"`-Einträge). So
-  gehört `cms` zu `spaceticker.app.src`, aber nicht zu `spaceticker.app`.
+  `<Wurzel>\<sammelordner>\.ide\vscode\<name>.code-workspace` (`"path"`-Einträge,
+  relativ zu dieser Datei: `../../<name>`, `../../../packages/<x>`). So
+  gehört `cms` zu `systopic.net`, aber nicht zu `spaceticker.app`.
   Ordner ohne `.git` (z. B. `tools`) überspringen.
 - **Pull:** in jedem Repo erst `fetch`, dann `status`. Ohne lokale Änderungen
   geht `pull --ff-only`. Mit lokalen Änderungen siehe
@@ -127,8 +128,8 @@ Alle Repos eines Workspace auf einmal (Git-Bash, Wurzel des Arbeitsplatzes):
 
 ```bash
 cd /v/www                          # DEV.ojoffice; sonst /c/laragon/www
-ws=ide/cursor.files/spaceticker.app.code-workspace
-for d in $(grep -o '"path": *"[^"]*"' $ws | sed 's/.*"\.\.\/\.\.\/\(.*\)"/\1/'); do
+c=projects; ws=$c/.ide/vscode/spaceticker.app.code-workspace
+for d in $(grep -o '"path": *"[^"]*"' $ws | sed -e 's/.*"\(.*\)"/\1/' -e "s#^\.\./\.\./\.\./##" -e "s#^\.\./\.\./#$c/#"); do
   [ -d "$d/.git" ] || continue
   git -C $d fetch -q
   echo "== $d $(git -C $d status -sb | head -1)  lokal geändert: $(git -C $d status --porcelain | wc -l)"
