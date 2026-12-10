@@ -66,3 +66,4 @@ Fehlt die Zeile, gilt die Tabelle oben.
 | 2026-11-27 | [Pages: Einstiege in den Site-Editor (Default-Site, neue Site)](2026-11-27-site-entry-points.md) | Oliver | Lars | offen | Globus in der treeNavi wieder da, „New site“ im Site-Editor; Platz/Optik zur Entscheidung |
 | 2026-11-30 | [Media-Liste im Main-Panel und Media Settings: neue Oberfläche](2026-11-30-media-list-view.md) | Oliver | Lars | offen | umgesetzt mit vorhandenen Mustern (widget, tableScroll, splitApply), Optik/Mobile zur Entscheidung |
 | 2026-12-01 | [Media Library: Burger-Menü an der Kachel (Copy, Duplicate, Edit, Replace)](2026-12-01-mml-burger.md) | Oliver | Lars | offen | umgesetzt mit Kontextmenü und vorhandener Ablage, Optik und Desktop-Einfügen zur Entscheidung |
+| 2026-12-10 | [Pylon-Sheet: Detail scrollt am Desktop nicht](2026-12-10-pylon-sheet-scroll.md) | Oliver | Lars | offen | in admin/signage umgangen (Regel auf `.pylonSheetLayout.signage`), zur Übernahme nach 30_layout.css |
