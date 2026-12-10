@@ -166,10 +166,8 @@ final class Media
             if ($variant !== null) {
                 return explode('?', $variant->variantUrl($this->suffix()), 2)[0];
             }
-            $base = $this->isDerived()
-                ? \http::$root . "var/formats/{$this->format}/"
-                : \http::$root . 'var/original/';
-            return $base . $this->folders . $this->filename . $this->appendix();
+            $base = $this->isDerived() ? "var/formats/{$this->format}/" : 'var/original/';
+            return \Systopic\System\Http\Sources::url($base . $this->folders . $this->filename . $this->appendix());
         }
     }
 
@@ -201,7 +199,7 @@ final class Media
             }
             $name = (string) preg_replace('~\.[^.]+$~', '.webp', $this->filename);
             $path = \fs::$siteRoot . 'var/original/' . $this->folders . $name;
-            return is_file($path) ? \http::$root . 'var/original/' . $this->folders . $name : '';
+            return is_file($path) ? \Systopic\System\Http\Sources::url('var/original/' . $this->folders . $name) : '';
         }
     }
 
@@ -241,7 +239,7 @@ final class Media
         $classnames = $this->classNames !== [] ? ' ' . implode(' ', $this->classNames) : '';
         if ($this->mimetype === 'video/mp4') {
             $video = $this->setFormat('original');
-            $poster = \http::$siteUrl . 'var/original/' . $this->folders . str_replace('mp4', 'webp', $this->filename);
+            $poster = \Systopic\System\Http\Sources::href('var/original/' . $this->folders . str_replace('mp4', 'webp', $this->filename));
             return "<video poster='$poster' controls class='original$classnames' src='{$video->src}'></video>";
         }
         return "<img alt='{$this->label}' class='{$this->format}$classnames' src='{$this->src}'/>";

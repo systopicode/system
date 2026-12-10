@@ -32,7 +32,7 @@ final class Portrait
         $file = $userId > 0 ? self::file($userId) : null;
         if ($file !== null) {
             $ext = pathinfo($file, PATHINFO_EXTENSION);
-            return \http::$siteUrl . 'var/avatars/' . $userId . '.' . $ext . '?v=' . filemtime($file);
+            return \Systopic\System\Http\Sources::href('var/avatars/' . $userId . '.' . $ext) . '?v=' . filemtime($file);
         }
         $colors = self::colors();
         if ($userId > 0) {
@@ -72,7 +72,7 @@ final class Portrait
                 } finally { if (is_file($temp)) @unlink($temp); }
                 self::clearGenerated($userId, $path);
             }
-            return \http::$siteUrl . 'var/avatars/' . $name;
+            return \Systopic\System\Http\Sources::href('var/avatars/' . $name);
         } catch (\Throwable) {
             // Missing zlib, invalid assets or unavailable storage retain the local Phosphor fallback.
             return null;

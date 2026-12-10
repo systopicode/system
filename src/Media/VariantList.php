@@ -91,12 +91,12 @@ final class VariantList
         $others = [];
         foreach ($files as $name => $time) {
             if (!isset($listed[$name])) {
-                $others[] = ['name' => $name, 'file' => $name, 'url' => \http::$root . 'var/formats/' . Files::idPath($id) . $name, 'width' => 0, 'height' => 0,
+                $others[] = ['name' => $name, 'file' => $name, 'url' => \Systopic\System\Http\Sources::url('var/formats/' . Files::idPath($id) . $name), 'width' => 0, 'height' => 0,
                     'made' => true, 'bytes' => (int) @filesize($dir . $name), 'note' => 'none of the above'];
             }
         }
         $original = Files::originalPath($media);
-        return ['original' => ['name' => $filename, 'url' => \http::$root . 'var/original/' . Files::idPath($id) . $filename,
+        return ['original' => ['name' => $filename, 'url' => \Systopic\System\Http\Sources::url('var/original/' . Files::idPath($id) . $filename),
                 'width' => (int) $media->width, 'height' => (int) $media->height, 'bytes' => is_file($original) ? (int) filesize($original) : 0],
             'sizes' => $sizes, 'grid' => $grid, 'fixed' => $fixed, 'names' => $names, 'others' => $others] + $counts;
     }

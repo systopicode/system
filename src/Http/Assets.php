@@ -37,15 +37,15 @@ final class Assets
 	/** folders never walked when publishing everything */
 	private const SKIP_FOLDERS = ['vendor', 'node_modules'];
 
-	/** $href of the file at $path, with its version - its published copy fresh */
+	/** $href of the file at $path, with its version - its published copy fresh; steered by Sources */
 	public static function href(string $href, string $path): string
 	{
 		$mtime = self::mtime($path);
 		if ($mtime === null) {
-			return $href;
+			return Sources::address($href);
 		}
 		self::refresh($href, $path, $mtime);
-		return $href . (str_contains($href, '?') ? '&' : '?') . 't=' . $mtime;
+		return Sources::address($href . (str_contains($href, '?') ? '&' : '?') . 't=' . $mtime);
 	}
 
 	/**

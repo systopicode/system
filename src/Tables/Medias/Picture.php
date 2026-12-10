@@ -193,7 +193,7 @@ final class Picture
         }
         $id = (int) $media->id;
         $data = [
-            'base' => \http::$root . 'var/formats/' . Files::idPath($id) . Files::variantStem((string) $media->filename) . '--',
+            'base' => \Systopic\System\Http\Sources::prefix('var/formats/' . Files::idPath($id) . Files::variantStem((string) $media->filename) . '--'),
             'type' => 'webp',
             'v' => $this->set->version(),
             'sizes' => Variants::sizes(),
@@ -296,7 +296,7 @@ final class Picture
     {
         $media = $this->set->media;
         $id = (int) $media->id;
-        return \http::$root . 'var/formats/' . Files::idPath($id) . Files::variantName((string) $media->filename, $suffix, $type)
+        return \Systopic\System\Http\Sources::url('var/formats/' . Files::idPath($id) . Files::variantName((string) $media->filename, $suffix, $type))
             . '?v=' . $this->set->version();
     }
 
@@ -312,7 +312,7 @@ final class Picture
     private function originalUrl(): string
     {
         $media = $this->set->media;
-        return \http::$root . 'var/original/' . Files::idPath((int) $media->id) . $media->filename;
+        return \Systopic\System\Http\Sources::url('var/original/' . Files::idPath((int) $media->id) . $media->filename);
     }
 
     /** @param array<string, string|null> $attributes */
