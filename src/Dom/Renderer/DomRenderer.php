@@ -263,8 +263,15 @@ class DomRenderer
         // that array, which mergeDeep skips silently: the client keeps its old
         // dom and nothing happens. That is how a lightbox survived being
         // closed, as long as one state-only PUT had gone out in between.
+        //
+        // No layers either when the tree is a page document (root source
+        // `page`, cms site.php): its client reads `singletons.pages.renderer`
+        // (PagesRenderer, pagesRenderer.js) and never this route, so the same
+        // tree went out twice - half of every page response and of the
+        // client data in the html. A page preview below a panel (admin/pages)
+        // has a panel root and is exported here as before.
         $data = ['bodyClasses' => $this->bodyClasses];
-        if ($domLayers) {
+        if ($domLayers && $domLayers->source !== DomLayer::SOURCE_PAGE) {
             $data = ['layers' => $domLayers->export()] + $data;
         }
 

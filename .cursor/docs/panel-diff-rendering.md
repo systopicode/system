@@ -330,6 +330,46 @@ Only the outermost one — everything inside it is a page as well, and 145
 dashed frames would say nothing. `source` is also a row in the hover table,
 on both sides.
 
+## 6d. Pages: one caller, one view, several nodes (2026-12-11)
+
+A page template opens the same view for several nodes from one caller:
+
+```php
+$this->openView('main');              // the page's own main
+$this->eachChild(…, 'main');          // every chapter: main
+$this->withPage($box, 'inlinebox');   // every box of a chapter: inlinebox
+```
+
+Under caller address + view name (§5) they all share **one** entry, and the
+last one registered wins. On the next request every other one met a foreign
+reference and came out as `new` — on a touchscreen project, opening a
+lightbox rebuilt the page's `main` and all its chapters; only the last box
+of each chapter and the closing placeholder were `keep`.
+
+`PageNavigator::confirm()` therefore registers and looks up every successful
+open under a second key, **view + `#` + address of the opened node**
+(`main#page:1/39/48/`) — what `#name` is for the children of `eachChild` in
+the `PanelNavigator`. Rules:
+
+- The plain entry of `createLayer()` stays. A failed open (`cancel()`) has no
+  node and finds its slot by it; a slot that was filled and is empty now
+  still meets the old layer and reports the change.
+- A slot that was empty and is filled now (`openSelected('lightbox')`) finds
+  no entry under its node key: `new`, nothing marked `replaced` — `refState`
+  only feeds the debug view.
+- An open **without** a view name stays unregistered and always `new`, as
+  before (menu walks).
+
+Test: load `/<page>/` with a cookie jar, then
+`GET /<page>/~/<page>/<box>/` with `X-Requested-With: XMLHttpRequest` on the
+same jar. Expected: every layer `keep` except the opened one (`new`).
+Without a session every layer is `new` — the reference lives in the session
+(diff-url-and-references.md §4).
+
+The signage player (phase 8) computes the same diff in the browser and has
+to use this identity: caller, view, opened node.
+
+
 ## 7. Worked example — `/admin/users/users/` → `/admin/users/permissions/`
 
 Selected leaf changes from `users` (inner) to `permissions`. The chrome
@@ -379,6 +419,19 @@ fall back to a full `new` tree.
 
 
 ## 9. Output cardinality
+
+**One tree per response (2026-12-11).** Both render stacks fill the same
+`DomLayerTree`, and both export it: `DomRenderer::clientData_export()` as
+`singletons.dom.renderer` (read by the panel client, `loader.js`),
+`PagesRenderer` as `singletons.pages.renderer` (read by `pagesRenderer.js`).
+`PagesRenderer` stays silent unless a page document was rendered; the
+`DomRenderer` had no such check, so a page response carried its tree twice
+(about half of the payload and of the client data in the html). It now
+leaves `layers` out when the root's `source` is `page` (§6c). A page preview
+below a panel has a panel root and goes out through `dom.renderer` as before.
+
+A `keep` layer still carries its html. Whether the client reads it is not
+checked yet; leaving it out is open.
 
 The diff payload is the new layer tree only. Reference layers do not
 appear in the output (their HTML is implied by the `keep` flags on
