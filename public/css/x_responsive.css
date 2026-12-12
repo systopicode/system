@@ -692,22 +692,22 @@ body.cms > .cmsMobileHeader > .cmsMobileMenuClose, body.cms > .cmsMobileHeader >
 	body.cms .cmslightbox.cmsFind > section > header > .cmsMobileGrip { height: 14px; }
 	body.cms .cmslightbox > section > .cmsMobileGrip { z-index: 6; touch-action: none; }
 	body.cms .cmslightbox > section:before { content: none; }
-	body.cms > ul.contextmenu:before {
+	body.cms > ul.contextmenu:not(.mediaContextMenu):before {
 		content: ""; position: absolute; top: 6px; left: calc(50% - 18px);
 		width: 36px; height: 4px; border-radius: 4px; background: var(--cmsMuted);
 	}
 	/* Tree actions are an in-viewport sheet, never a popover off the right edge. */
-	body.cms > ul.contextmenu {
+	body.cms > ul.contextmenu:not(.mediaContextMenu) {
 		position: fixed; z-index: 9000; left: var(--sheetSide) !important; right: var(--sheetSide);
 		top: auto !important; bottom: 0; width: auto !important; min-width: 0; max-width: none;
 		max-height: 75dvh; overflow: auto; padding-top: 18px;
 		border-radius: var(--cmsMobileRadius) var(--cmsMobileRadius) 0 0;
 		box-shadow: 0 0 0 100vmax rgb(0 20 25 / 35%);
 	}
-	body.cms > ul.contextmenu { padding-inline: 0; }
-	body.cms > ul.contextmenu > li:not(.seperator) { margin-inline: .35rem; }
-	body.cms > ul.contextmenu > li.seperator { margin-inline: 0; }
-	body.cms > ul.contextmenu ul { flex-wrap: wrap; }
+	body.cms > ul.contextmenu:not(.mediaContextMenu) { padding-inline: 0; }
+	body.cms > ul.contextmenu:not(.mediaContextMenu) > li:not(.seperator) { margin-inline: .35rem; }
+	body.cms > ul.contextmenu:not(.mediaContextMenu) > li.seperator { margin-inline: 0; }
+	body.cms > ul.contextmenu:not(.mediaContextMenu) ul { flex-wrap: wrap; }
 	body.cms > ul.contextmenu li :is(a, button:where([data-cms-action])), body.cms > .splitApplyList > :is(:is(a, button:where([data-cms-action])), button:where(:not([data-cms-action]))) { min-height: 44px; white-space: normal; }
 
 	body.cms > main > div.content,
