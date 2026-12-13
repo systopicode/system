@@ -116,6 +116,26 @@ bleibt daneben: für Versionen ohne `client`, in der Vorschau und mit
 - In `player.js` ersetzt der Player in seinem Fenster `XMLHttpRequest`, um
   die Anfragen des Clients selbst zu beantworten.
 
+## 4. Player-Status wird gemeldet, nicht abgefragt (2026-12-13, gebaut, nicht committet)
+
+Betrifft den Agenten und die Centrifugo-Config am Server, nicht `player.js`.
+
+- Agent 0.7.0 hört auf seiner SSE-Verbindung zusätzlich `join`/`leave` auf
+  `signage:player.<key>`, `signage:status.<key>` und `signage:hello` und
+  meldet dem Hub sofort. Die Runde alle 10 s bleibt als Rückfall.
+- Dafür braucht der Namespace `signage` am Centrifugo des Servers
+  `join_leave` und `force_push_join_leave`. `server/install.sh` setzt beide
+  und zieht eine vorhandene Config beim nächsten Lauf nach. Ohne sie läuft
+  alles wie bisher, ein Player erscheint dann erst mit der nächsten Runde.
+- Der Agent steht dadurch selbst in der Presence der Player-Kanäle; für
+  „online“ zählt er nur Clients, die nicht `signage-agent` sind.
+- Am CMS wird eine Meldung nur noch gespeichert, wenn sie etwas Sichtbares
+  ändert; sonst nur `last_seen`. Vorher hat jede Meldung jede offene
+  Geräteseite neu gezeichnet.
+- Getestet am DEV-Centrifugo 6.9.7 (Verbindung geschlossen, Prozess beendet,
+  stumm abgerissen, Tab im Hintergrund, Tab eingefroren). Nicht getestet:
+  NanoPi, Android-App, Wechsel auf eine Version mit anderen Playern.
+
 ## Zur Entscheidung
 
 - Punkt 1: der Export-Ordner wie vorgeschlagen, oder das Layout des Agenten
@@ -123,12 +143,15 @@ bleibt daneben: für Versionen ohne `client`, in der Vorschau und mit
 - Punkt 2: passt der Loader so, auch für die Android-App?
 - Punkt 3: Spricht bei Kiosk-Browsern oder der Android-WebView etwas gegen
   `sessionStorage` und gegen *Reload* über die Start-Adresse?
+- Punkt 4: Setzt dein Provisioning die Centrifugo-Config des Servers über
+  `install.sh`, oder muss `join_leave` dort an anderer Stelle hinein?
 
 ## Dateien
 
 - `packages/signage/server/fluxo/media.py` (`is_cms_export`, `verify_cms_export`, `publish`), `server/tests/test_fluxo.py`
 - `packages/signage/public/player/player.js`, `public/player/index.html`
-- `packages/signage/server/agent/signage-agent.py` (`page_loaders()`)
+- `packages/signage/server/agent/signage-agent.py` (`page_loaders()`, `listen()`, `heard()`, `players()`)
+- `packages/signage/server/install.sh` (`SIGNAGE_NAMESPACE`), `src/Hub/Intake.php`
 - `packages/signage/server/CMS-AGENT.md`, `server/README.md`
 - `packages/signage/.cursor/docs/signage.md` (Abschnitt „CMS-Export am NanoPi und im Browser prüfen“)
 - `packages/signage/src/Export/Manifest.php`, `src/Export/Builder.php` (Format 2)
