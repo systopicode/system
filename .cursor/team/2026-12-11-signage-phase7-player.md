@@ -116,7 +116,7 @@ bleibt daneben: für Versionen ohne `client`, in der Vorschau und mit
 - In `player.js` ersetzt der Player in seinem Fenster `XMLHttpRequest`, um
   die Anfragen des Clients selbst zu beantworten.
 
-## 4. Player-Status wird gemeldet, nicht abgefragt (2026-12-13, gebaut, nicht committet)
+## 4. Player-Status wird gemeldet, nicht abgefragt (2026-12-13, in `main`)
 
 Betrifft den Agenten und die Centrifugo-Config am Server, nicht `player.js`.
 
@@ -136,6 +136,48 @@ Betrifft den Agenten und die Centrifugo-Config am Server, nicht `player.js`.
   stumm abgerissen, Tab im Hintergrund, Tab eingefroren). Nicht getestet:
   NanoPi, Android-App, Wechsel auf eine Version mit anderen Playern.
 
+## 5. Merge von Phase 8 in `main` (2026-12-13)
+
+`oj/signage-phase8` ist mit deinem `main` vom 2026-12-12 zusammengeführt.
+Konflikte gab es in `player.js`, `index.html`, `signage-agent.py`,
+`player.tpl.php`, `CMS-AGENT.md` und `signage.md`. Entscheidungen von Oliver:
+
+- **Kein Polling im Player.** `checkCurrentVersion()` und `pollOnly` sind
+  aus `player.js`, dem Agenten und den Tests entfernt. Ein Player erfährt
+  von einer neuen Version nur über das `reload` des Agenten am Websocket.
+  **Folge für die Content-only-Auslieferung** (`server/fluxo/cms.py`, kein
+  Centrifugo für die Player): Dort kommt eine neue Version erst mit dem
+  nächsten vollen Laden an. Die Betriebsart braucht ein Relay für die
+  Player. `CMS-AGENT.md` sagt das jetzt so.
+- **Offen bleibt dieselbe Lücke im Normalbetrieb:** Ein Player, der beim
+  *Activate* nicht verbunden war, behält seine Version bis zum nächsten
+  vollen Laden. Vorschlag: beim Subscribe auf `signage:all` die History des
+  Kanals nachholen (Centrifugo Recovery, `history_size` ist gesetzt), kein
+  Abfragen von `current.json`.
+- **`debug` und `ws` hängen nicht an localhost**, und `ws` nicht an
+  `debug=1`. Der DEV-Server wird auch von anderen Geräten im LAN geöffnet.
+- **Der Schlüssel bleibt wie in Phase 8** (`kept()`, je Tab). Im Body-Modus
+  steht er weiter in der Adresse, und ein volles Laden der Start-Adresse
+  zeigt die im CMS zugewiesene Seite. `server/tests/player-browser.mjs`
+  prüft jetzt dieses Verhalten. Dein `no-referrer` im Loader ist drin.
+- **Übernommen aus deinem Stand:** `show()` verwirft überholte Seiten und
+  zeigt nur erlaubte, Navigationsfehler gehen als Status ans CMS, ein nicht
+  dekodierbarer Anker wirft nicht mehr, der Loader prüft die Adressen aus
+  `current.json` und lädt das Skript nach einem Fehler erneut.
+
+Getestet: `player-browser.mjs` (3 Größen), `test_phase7.py` und
+`test_maintenance.py` unter WSL, auf dem DEV-Server Build, Deliver,
+Activate (Reload nach 0,8 s), 70 s ohne Abfrage, Link, Reload einer Seite,
+Online/Offline im CMS. Nicht gelaufen: `test_fluxo.py` (hängt unter WSL bei
+`test_login_banner_keeps_noninteractive_ssh_output_clean`), die Smoke-Tests,
+`preview-browser.mjs`, NanoPi und Android.
+
+Aufgefallen: Der Export prüft jetzt das Zertifikat des CMS. Auf einem
+DEV-Platz mit dem Laragon-LAN-Zertifikat scheitert *Build* mit
+„self-signed certificate“, bis `SIGNAGE_CMS_CA_FILE` in der Umgebung des
+CMS gesetzt ist. Der DEV-Daemon kommt unter Windows ohne aus, weil Python
+den Zertifikatsspeicher des Systems liest.
+
 ## Zur Entscheidung
 
 - Punkt 1: der Export-Ordner wie vorgeschlagen, oder das Layout des Agenten
@@ -145,6 +187,8 @@ Betrifft den Agenten und die Centrifugo-Config am Server, nicht `player.js`.
   `sessionStorage` und gegen *Reload* über die Start-Adresse?
 - Punkt 4: Setzt dein Provisioning die Centrifugo-Config des Servers über
   `install.sh`, oder muss `join_leave` dort an anderer Stelle hinein?
+- Punkt 5: Wie bekommt die Content-only-Auslieferung ein Relay für die
+  Player? Und spricht etwas gegen Recovery auf `signage:all`?
 
 ## Dateien
 
