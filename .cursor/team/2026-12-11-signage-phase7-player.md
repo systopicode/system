@@ -85,11 +85,16 @@ online über Centrifugo, *Identify*, warten ohne Inhalt, Zuordnung schlägt
 `url`, Vorschau ohne Schlüssel, unbekannter Schlüssel. Nicht getestet: der
 NanoPi und die Android-App.
 
-## 3. Phase 8: Schlüssel und Adressen im Player (Konzept, nichts gebaut)
+## 3. Phase 8: Schlüssel und Adressen im Player (gebaut, Branch `oj/signage-phase8`)
 
-Konzept: `packages/signage/.cursor/plans/signage-phase8.md`. Der Player soll
-denselben Client-Code benutzen wie die Website, mit echten Seitenadressen.
-Für deinen Bereich heißt das:
+Konzept und Stand: `packages/signage/.cursor/plans/signage-phase8.md` (§11),
+Bedienung in `packages/signage/.cursor/docs/signage.md`. Der Player benutzt
+denselben Client-Code wie die Website, mit echten Seitenadressen. Oliver hat
+entschieden, es zu bauen und dir zur Durchsicht zu geben, bevor es nach
+`main` geht (2026-12-11, getestet auf dem DEV-Server; seit 2026-12-13 lokal
+auf dem Branch `oj/signage-phase8` in `packages/signage`). Der bisherige Weg (Body tauschen)
+bleibt daneben: für Versionen ohne `client`, in der Vorschau und mit
+`&mode=body`. Für deinen Bereich heißt das:
 
 - Die Start-Adresse am Gerät bleibt `/player/?key=…`. Die Android-App ändert
   sich nicht.
@@ -98,8 +103,18 @@ Für deinen Bereich heißt das:
 - Der Befehl *Reload* geht auf `/player/?key=…` zurück, nicht auf die
   aktuelle Adresse.
 - An jeder Adresse der Version liegt eine Kopie des Loaders als
-  `index.html`. Der Webserver braucht dafür keine Regel.
-- `assignedPlayer` und das Warten auf Inhalt bleiben.
+  `index.html`. Der Webserver braucht dafür keine Regel. Der CMS-Agent (0.6)
+  legt sie beim Aktivieren an; der fluxo SERVER müsste dasselbe tun.
+- `assignedPlayer` gilt weiter an der Start-Adresse. An der Adresse einer
+  Seite zählt die Adresse, wenn der Player die Seite zeigen darf: Ein
+  Neuladen einer Unterseite bleibt dort (Oliver, 2026-12-13). *Reload* aus
+  dem CMS geht über die Start-Adresse und damit auf die Seite aus dem CMS.
+- Das Warten auf Inhalt bleibt. Fehlt Inhalt, nachdem
+  der Client der Website begonnen hat zu laden, lädt der Player die
+  Start-Adresse neu (mit wachsendem Abstand), statt im selben Dokument neu
+  zu starten.
+- In `player.js` ersetzt der Player in seinem Fenster `XMLHttpRequest`, um
+  die Anfragen des Clients selbst zu beantworten.
 
 ## Zur Entscheidung
 
@@ -113,6 +128,7 @@ Für deinen Bereich heißt das:
 
 - `packages/signage/server/fluxo/media.py` (`is_cms_export`, `verify_cms_export`, `publish`), `server/tests/test_fluxo.py`
 - `packages/signage/public/player/player.js`, `public/player/index.html`
+- `packages/signage/server/agent/signage-agent.py` (`page_loaders()`)
 - `packages/signage/server/CMS-AGENT.md`, `server/README.md`
 - `packages/signage/.cursor/docs/signage.md` (Abschnitt „CMS-Export am NanoPi und im Browser prüfen“)
 - `packages/signage/src/Export/Manifest.php`, `src/Export/Builder.php` (Format 2)

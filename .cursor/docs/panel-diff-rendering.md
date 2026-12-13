@@ -430,8 +430,10 @@ fall back to a full `new` tree.
 leaves `layers` out when the root's `source` is `page` (§6c). A page preview
 below a panel has a panel root and goes out through `dom.renderer` as before.
 
-A `keep` layer still carries its html. Whether the client reads it is not
-checked yet; leaving it out is open.
+A `keep` layer still carries its html. The page client reads it in one
+case only: the number of children changed and it rebuilds the layer after
+all (`pagesRenderer.js` `updateLayer()`). Leaving it out otherwise is open;
+the signage player already does (its trees cannot differ that way).
 
 The diff payload is the new layer tree only. Reference layers do not
 appear in the output (their HTML is implied by the `keep` flags on
