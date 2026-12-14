@@ -92,6 +92,7 @@ class http implements \Systopic\System\Client\Contracts\PreloadsClientScript
 			'url' => $url,
 			'protocol' => $parsed['scheme'],
 			'host' => $parsed['host'],
+			'port' => $parsed['port'] ?? null,
 			'path' => $parsed['path'] ?? '',
 			'query' => $parsed['query'] ?? '',
 		];
@@ -187,7 +188,7 @@ class http implements \Systopic\System\Client\Contracts\PreloadsClientScript
 			self::$projectRoot = self::assetsRoot('app');
 		}
 		self::$siteRoot = self::$root;
-		self::$hostUrl = self::$protocol . '://' . self::$host;
+		self::$hostUrl = self::$protocol . '://' . self::$host . ($urlinfo->port === null ? '' : ':' . $urlinfo->port);
 		self::$rootUrl = self::$hostUrl . self::$root;
 		self::$siteUrl = self::$hostUrl . self::$siteRoot;
 		self::$sysUrl = self::$hostUrl . self::$sysRoot;

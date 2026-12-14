@@ -1149,7 +1149,7 @@ document.addEventListener('pointerdown', function (event) {
 }, {capture: true, signal: mobileEvents.signal});
 document.addEventListener('scroll', function (event) {
 	var scroll = event.target;
-	if (scroll.matches?.('.controlmapTree > nav')) {
+	if (scroll.matches?.('.pylonTree > nav')) {
 		scroll.parentElement.classList.toggle('cmsHeaderScrolled', scroll.scrollTop > 1);
 	}
 	var surface = scroll.closest?.('.cmslightbox > section, main > .content[data-cms-sheet="1"]');

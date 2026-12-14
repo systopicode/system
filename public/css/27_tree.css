@@ -217,9 +217,27 @@ body.dragging:has(ul.tree .sort.insertInto.dropTarget) .draghelper{
     background: var(--cmsHover);
 }
 
+.cms ul:is(.tree, .controlmapNav) .treeRow > button:where([data-cms-action]).fold{
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
 .cms ul:is(.tree, .controlmapNav) :is(a, button:where([data-cms-action])).fold.leaf{
     cursor: default;
     background: none;
+}
+
+.cms .pylonTree .treeRow > .fold.leaf {
+    flex: 0 0 1.25rem;
+}
+
+body.cms.cmsMobile .pylonSheetTree .treeRow { min-height: 44px; }
+body.cms.cmsMobile .pylonSheetTree .treeRow > .fold {
+    flex-basis: 36px;
+    width: 36px;
+    height: 34px;
+    border-radius: var(--cmsRadius);
 }
 
 /* Status-Icons hinter dem Label (Alias, unveröffentlicht, Papierkorb) */

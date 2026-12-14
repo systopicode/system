@@ -24,12 +24,13 @@ $selected = $showAll ? NULL : $this->selectedPath;
 $pylonWidth = (int) ($this->state->treeWidth ?? 0);
 $openFolds = array_flip($this->openFolds);
 $pylonInSheet ??= false;
-$fold = static function (?string $path, bool $open) use ($e): string {
+$fold = static function (?string $path, bool $open) use ($e, $pylonInSheet): string {
 	if ($path === NULL) {
 		return "<span class='fold leaf'></span>";
 	}
 	$icon = $open ? 'cmsIcon-chevron-down' : 'cmsIcon-chevron-right';
-	return "<button type=button data-cms-action aria-label='Toggle children' aria-expanded='" . ($open ? "true" : "false") . "' data-on_click=fold data-path='{$e($path)}' class='fold" . ($open ? ' open' : '') . "'><i class='cmsIcon $icon'></i></button>";
+	$focusId = ($pylonInSheet ? 'sheet' : 'pylon') . '-panel-fold-' . $path;
+	return "<button type=button data-cms-action aria-label='Toggle children' aria-expanded='" . ($open ? "true" : "false") . "' data-on_click=fold data-path='{$e($path)}' data-focus-id='{$e($focusId)}' class='fold" . ($open ? ' open' : '') . "'><i class='cmsIcon $icon'></i></button>";
 };
 $item = static function (string $path, string $label, string $icon, string $note, bool $plain, string $fold, string $below, bool $hit = false) use ($e, $selected, $pylonInSheet): string {
 	$href = \Systopic\System\Panels\Root\Admin\Access\Panelmap\Panel::nodeHref($path);
@@ -61,7 +62,7 @@ $branch = static function (array $panels) use (&$branch, $item, $fold, $openFold
 	return $html;
 };
 ?>
-<div class="pylon cms <?= empty($pylonInSheet) ? 'pylonSecondary' : 'pylonSheetTree' ?> controlmapTree"<?= $pylonWidth > 0 ? " style=\"--pylonWidth: {$pylonWidth}px;\"" : '' ?>>
+<div class="pylon cms <?= empty($pylonInSheet) ? 'pylonSecondary' : 'pylonSheetTree' ?> pylonTree controlmapTree"<?= $pylonWidth > 0 ? " style=\"--pylonWidth: {$pylonWidth}px;\"" : '' ?>>
 	<header></header>
 	<div class="pylonTitle pylonTreeToolbar">
 		<div class="searchInput">

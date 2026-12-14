@@ -114,13 +114,22 @@ document.addEventListener('click', function (event) {
 
 document.addEventListener('click', function (event) {
 	var button = event.target.closest ? event.target.closest('[data-copy]') : null;
-	if (!button || !navigator.clipboard) {
+	if (!button) {
+		return;
+	}
+	var feedback = document.getElementById(button.dataset.copyFeedback || '');
+	var copyFailed = function () {
+		if (feedback) feedback.textContent = 'Select the link and copy it manually.';
+	};
+	if (!navigator.clipboard) {
+		copyFailed();
 		return;
 	}
 	var text = button.getAttribute('data-copy') || '';
 	navigator.clipboard.writeText(text).then(function () {
 		button.classList.add('is-copied');
-	});
+		if (feedback) feedback.textContent = 'Link copied.';
+	}, copyFailed);
 });
 
 function copyToClipboard(e) {
