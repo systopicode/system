@@ -1402,7 +1402,6 @@ body.cms .cmsIconActionMenu > li > :is(a,button) {
     body.cms .tableScroll.stacked > table > tbody > tr { padding-inline:.75rem; }
     body.cms .widget { --cmsCardPadding:.75rem; }
     body.cms .widget.is-list > .tagsHint { padding-inline:var(--cmsCardPadding); }
-    body.cms :is(.widget,.cmsBox) :is(.widget,.cmsBox) > summary { padding-block:.5rem; box-sizing:border-box; }
     body.cms .widget .tableScroll.stacked > table > tbody > tr > td.pageSettingDrag:nth-child(n) {
         flex:0 0 1.5rem; width:1.5rem; min-width:1.5rem; max-width:1.5rem; padding:0;
     }

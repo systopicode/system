@@ -736,6 +736,15 @@ details[open] > summary > .summaryToggle i { transform:rotate(180deg); }
 :is(.cmsBox,.widget) > summary { align-items: center; }
 .summaryToggle { width: var(--cmsControl); height: var(--cmsControl); min-height: var(--cmsControl); padding: .4rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 var(--cmsControl); }
 
+/* Nested disclosures share a compact header and a touch-sized target. */
+.cms :is(.widget,.cmsBox) details.cmsBox { padding-block-start: 0; }
+.cms :is(.widget,.cmsBox) details.cmsBox:not([open]) { padding-block-end: 0; }
+.cms :is(.widget,.cmsBox) details:is(.widget,.cmsBox) > summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-block: 0;
+}
+
 /* Accordion actions share the same control geometry as widget header actions. */
 .cms :is(.widget,.cmsBox,.dashTasks details) > summary:hover > .button.summaryToggle,
 .cms :is(.widget,.cmsBox,.dashTasks details) > summary:focus-visible > .button.summaryToggle,
