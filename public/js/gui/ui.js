@@ -812,7 +812,16 @@ document.addEventListener('click', function (event) {
         animation.finished.then(()=>{row.remove();animation.cancel();box.style.overflow='';}).catch(()=>{box.style.overflow='';});
     }
     const overlayRow=target=>target.closest('.cmsActionMessages > div');
-    document.addEventListener('click',event=>{if(event.pointerType==='touch'||event.target.closest('a,button,input,select,textarea'))return;dismiss(overlayRow(event.target));});
+    // Selecting text (drag, double/triple click) must not dismiss: wait past the multi-click window, then skip if the row holds a selection.
+    const selectsIn=row=>{const selection=getSelection();return selection&&!selection.isCollapsed&&[...Array(selection.rangeCount).keys()].some(i=>selection.getRangeAt(i).intersectsNode(row));};
+    let clickTimer;
+    document.addEventListener('click',event=>{
+        clearTimeout(clickTimer);
+        if(event.pointerType==='touch'||event.detail>1||event.target.closest('a,button,input,select,textarea'))return;
+        const row=overlayRow(event.target);
+        if(!row||selectsIn(row))return;
+        clickTimer=setTimeout(()=>{if(!selectsIn(row))dismiss(row);},300);
+    });
     document.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'&&!event.target.closest('a,button,input,select,textarea'))swipe={row:overlayRow(event.target),x:event.clientX,y:event.clientY,id:event.pointerId};});
     document.addEventListener('pointerup',event=>{if(swipe?.id===event.pointerId&&swipe.y-event.clientY>40&&Math.abs(swipe.x-event.clientX)<60)dismiss(swipe.row);swipe=null;});
     document.addEventListener('pointercancel',()=>{swipe=null;});
