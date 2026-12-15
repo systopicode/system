@@ -316,7 +316,7 @@ body > main > div.pylon:has(> .pylonTreeToolbar) > header:empty {
 .cms .pylonTree nav ul.controlmapNav li > ul:not(:empty) {
     margin: .15rem 0 0 .5rem;
     padding: 0;
-    border-inline-start: 1px solid var(--cmsLine);
+    border: 0;
 }
 .cms .pylonTree nav ul.controlmapNav {
     padding: .25rem .5rem;
