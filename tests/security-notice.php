@@ -26,7 +26,7 @@ class emailSmtp {
     public function Body($text): static { $this->mail['body']=$text; return $this; }
     public function send(): bool { if(self::$fail) throw new RuntimeException('SMTP unavailable'); self::$sent[]=$this->mail; return true; }
 }
-class NoticeThemeAssets { public static function href(string $slot): string { return ''; } }
+class NoticeThemeAssets { public static function mailWordmarkHref(string $slot): string { return ''; } public static function href(string $slot): string { return ''; } }
 class_alias(NoticeThemeAssets::class, \Systopic\System\Settings\ThemeAssets::class);
 $work=sys_get_temp_dir().'/fluxo-notice-'.bin2hex(random_bytes(4)).'/';
 mkdir($work.'overrides/img',0777,true);

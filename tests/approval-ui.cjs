@@ -1,0 +1,146 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),cp=require('child_process');
+const root=fs.mkdtempSync(require('path').join(require('os').tmpdir(),'fluxo-approval-'));
+const origin='https://approval.test';
+const integrated=process.argv.includes('--local'),base=integrated?'/project/fluxo-approvals/':'/';
+const env={...process.env};
+const setup=process.argv.includes('--activate');
+let firstLink;
+if(!integrated)Object.assign(env,{FLUXO_AUTHORITY_DIR:root,FLUXO_AUTHORITY_ORIGIN:origin});
+const cli=(...args)=>cp.execFileSync('php',[process.cwd()+'/approvals/office.php',...args],{cwd:root,env,encoding:'utf8'});
+let serverArgs=['-t','approvals/public'];
+if(integrated){
+ for(const folder of ['public','config','vendor'])fs.mkdirSync(root+'/'+folder);
+ fs.writeFileSync(root+'/vendor/autoload.php','<?php require '+JSON.stringify(process.env.FLUXO_WEBAUTHN_AUTOLOAD)+';require_once '+JSON.stringify(process.cwd()+'/src/Auth/LocalApprovals.php')+';');
+ fs.writeFileSync(root+'/public/index.php','<?php require '+JSON.stringify(process.cwd()+'/index.php')+';');
+ if(setup){
+  const office=root+'/office';fs.mkdirSync(office);
+  cp.execFileSync('php',[process.cwd()+'/approvals/office.php','prepare',origin+'/project/',5,'admin@example.invalid'],{cwd:office,env});
+  fs.copyFileSync(office+'/approvals.setup.json',root+'/config/approvals.setup.json');
+  firstLink=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:'{"profile":true}',encoding:'utf8'})).url;
+  assert(firstLink.startsWith(origin+base+'#5/setup/'));
+ }else cli('setup',origin+'/project/',5,'admin@example.invalid');
+ serverArgs=['-t',root+'/public',root+'/public/index.php'];
+}else{
+fs.writeFileSync(root+'/rights.json',JSON.stringify({5:['reload','trust.manage']}));
+env.FLUXO_APPROVAL_TOKEN='a'.repeat(64);
+cli('init');}
+console.log(root);
+const server=cp.spawn('php',['-S','127.0.0.1:19813',...serverArgs],{env});
+let log='';server.stderr.on('data',v=>log+=v);
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ try {
+ const errors=[];
+ async function page(width,account=5){
+  const p=await browser.newPage({viewport:{width,height:900},hasTouch:width<1000});
+  p.setDefaultTimeout(4500);
+  p.on('pageerror',e=>errors.push(String(e)));
+  const c=await p.context().newCDPSession(p);
+  await c.send('WebAuthn.enable');
+  await c.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  await p.route(origin+'/**',async route=>{
+   const request=route.request(),headers=await request.allHeaders();
+   const res=await new Promise((ok,fail)=>{
+    const call=require('http').request({host:'127.0.0.1',port:19813,path:new URL(request.url()).pathname,method:request.method(),headers:{...headers,host:'approval.test','accept-encoding':'identity'}},r=>{
+      const chunks=[];r.on('data',v=>chunks.push(v));r.on('end',()=>ok({status:r.statusCode,headers:{...r.headers,'set-cookie':(r.headers['set-cookie']||[]).join('\n')},body:Buffer.concat(chunks)}));
+    });call.on('error',fail);call.end(request.postData());
+   });
+   await route.fulfill(res);
+  });
+  await p.goto(firstLink||origin+base+'#'+account);
+  if(firstLink){
+   await p.locator('#activation').waitFor();
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.evaluate(()=>document.fonts.ready);
+    await p.waitForTimeout(200);
+    assert.equal(await p.locator('header').count(),1);
+    await p.screenshot({path:root+'/activation'+width+'.png'});
+   }
+   await p.fill('#label','Test registration');
+   await p.setInputFiles('#activation',{name:'wrong.fluxo',mimeType:'application/octet-stream',buffer:Buffer.alloc(64,97)});
+   await p.click('#register');await p.locator('#note').getByText(/unavailable/).waitFor();
+   assert(!fs.existsSync(root+'/.authority.approvals'));
+   await p.setInputFiles('#activation',root+'/office/activate.fluxo');
+   firstLink=null;
+  }
+  await p.fill('#label','Test '+width);await p.click('#register');
+  await p.locator('#reference').waitFor();
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.screenshot({path:root+'/'+width+'.png'});
+  return p;
+ }
+ const a=await page(1366);
+ const id=async p=>(await p.innerText('#reference')).split(' ').pop();
+ if(setup){
+  assert(fs.existsSync(root+'/config/approvals.required'));
+  assert(!fs.existsSync(root+'/config/approvals.setup.json'));
+  assert((await a.innerText('#note')).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
+ }else cli('first','5',await id(a));
+ await a.click('#unlock');await a.locator('#devices article').waitFor();
+ let payload;
+ const exchange=data=>integrated?JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify(data.submit?data:{payload}),encoding:'utf8'})):new Promise((yes,no)=>{
+   const call=require('http').request({host:'127.0.0.1',port:19813,path:'/',method:'POST',headers:{host:'approval.test',authorization:'Bearer '+env.FLUXO_APPROVAL_TOKEN}},r=>{
+     const items=[];r.on('data',v=>items.push(v));r.on('end',()=>yes(JSON.parse(Buffer.concat(items))));
+   });call.on('error',no);call.end(JSON.stringify(data));
+ });
+ const issued=Math.floor(Date.now()/1000);
+ const submit=action=>exchange({submit:payload=Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action,issued,expires:issued+40,id:'a'.repeat(32),server:1,device:'fluxo-1002',target:'b'.repeat(64),grant:'c'.repeat(32),parameters:{}})).toString('base64')});
+ assert((await submit('shell')).error);
+ const request=await submit('reload');assert(request.id);
+ await a.getByText('Approve',{exact:true}).waitFor({timeout:8000});
+ await a.screenshot({path:root+'/command.png',fullPage:true});
+ await a.setViewportSize({width:390,height:844});
+ assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await a.getByText('Request details').click();
+ await a.locator('details[open] pre').waitFor();
+ await a.screenshot({path:root+'/narrow-command.png',fullPage:true});
+ await a.setViewportSize({width:1366,height:900});
+ await a.getByText('Approve',{exact:true}).click();
+ await a.getByText('No pending actions.').waitFor();
+ assert.equal((await exchange({read:request.id})).signature.length,128);
+ await a.click('#invitePanel summary');
+ await a.fill('#subject','7');await a.fill('#email','editor@example.invalid');
+ if(integrated)await a.getByText('Signage',{exact:true}).click();
+ await a.check('#permissions input[value=reload]');
+ await a.click('#invite');
+ await a.locator('#people article').waitFor();
+ const invited=await page(390,7),ref=await id(invited);
+ await a.getByText('Verify and approve').waitFor({timeout:8000});
+ for(const width of [1366,820,390]){
+  await a.setViewportSize({width,height:900});
+  assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await a.setViewportSize({width,height:Math.max(900,await a.evaluate(()=>document.documentElement.scrollHeight))});
+  await a.waitForTimeout(180);
+  assert.equal(await a.locator('header').count(),1);
+  await a.screenshot({path:root+'/people'+width+'.png'});
+ }
+ a.once('dialog',d=>d.accept(ref.slice(-8)));
+ await a.getByText('Verify and approve').click();
+ await a.getByText('Revoke access').waitFor();
+ await invited.click('#unlock');await invited.locator('#devices article').waitFor();
+ assert(await invited.locator('#management').isHidden());
+ a.once('dialog',d=>d.accept());
+ await a.getByText('Revoke access').click();
+ await a.locator('#people').getByText(/revoked/).waitFor();
+ await invited.locator('#session').waitFor({state:'hidden',timeout:8500});
+ assert(await invited.locator('#note').isVisible());
+ await a.setViewportSize({width:1366,height:900});
+ const b=await page(390);
+ await a.getByText('Approve device').waitFor({timeout:8000});
+ await a.screenshot({path:root+'/pending.png'});
+ const secondId=await id(b);
+ a.once('dialog',d=>d.accept(secondId.slice(-8)));
+ await a.getByText('Approve device').click();
+ await a.getByText('Revoke',{exact:true}).waitFor();
+ await b.click('#unlock');await b.locator('#devices article').first().waitFor();
+ await b.screenshot({path:root+'/mobile.png',fullPage:true});
+ const tablet=await page(820);
+ await a.getByText('Revoke',{exact:true}).click();
+ await a.getByText('Revoke',{exact:true}).waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);
+ assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
+ console.log(cli('audit').slice(0,320),'PASS');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e,log.slice(-1400));process.exitCode=1}).finally(()=>server.kill())

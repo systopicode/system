@@ -245,7 +245,7 @@ final class Session
         if (session_status() === PHP_SESSION_ACTIVE) {
             SignInLog::sessionClosed(session_id());
         }
-        unset($_SESSION[self::USER_KEY], $_SESSION[self::PASSKEY_GRANT]);
+        unset($_SESSION[self::USER_KEY], $_SESSION[self::PASSKEY_GRANT], $_SESSION['fluxoApprovals'], $_SESSION['fluxoBackupJob']);
         self::$current = self::load();
     }
 

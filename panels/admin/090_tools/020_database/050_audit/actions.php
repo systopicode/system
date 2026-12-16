@@ -73,6 +73,10 @@ switch ($this->action) {
 		// validating the rows already there.
 		$skipFk = (string) (http::dataset('nofk') ?? '0') !== '0';
 
+		if (!\Systopic\System\Auth\Approval::confirmed('database.apply',[
+            'operation'=>$this->action,'count'=>count($selected),'skipForeignKeys'=>$skipFk,
+            'items'=>array_slice(array_map(static fn($item)=>$item->key(),$selected),0,8),
+            'plan'=>hash('sha256',serialize($selected))])) break;
 		$done     = $audit->apply($selected, withoutForeignKeyChecks: $skipFk);
 		$failures = $audit->failures();
 		$ok       = count($selected) - count($failures);

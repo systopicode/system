@@ -6,6 +6,7 @@ include '../../child.role.actions.php';
 
 if ($this->action === 'removeRole' && $this->role !== null && (int) $this->role->id !== 1 && !$this->role->isSystem) {
 	$role = $this->role;
+    if (!\Systopic\System\Auth\Approval::confirmed('roles.removeRole',['role'=>(int)$role->id])) return;
 	$gone = [];
 	foreach ($this->admin->users as $user) {
 		$link = $this->admin->assignment($user, $role);

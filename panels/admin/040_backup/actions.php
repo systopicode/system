@@ -15,6 +15,7 @@ switch ($this->action) {
 			http_response_code(404);
 			exit;
 		}
+		if (!\Systopic\System\Auth\Approval::confirmed('backup.download',['file'=>$filename,'size'=>filesize($file),'modified'=>filemtime($file)])) break;
 		// nothing of the debug tool or a buffer in front of the zip
 		foreach (['systopic\debug\sysdebug', 'sysdebug'] as $class) {
 			if (class_exists($class, false) && $class::$debug !== null) {
@@ -63,6 +64,7 @@ switch ($this->action) {
 		// the first part, <base>-0.zip: removed with every part after it
 		$filename = (string) $this->backupName(http::get('name'));
 		if (str_ends_with($filename, '-0.zip')) {
+			if (!\Systopic\System\Auth\Approval::confirmed('backup.remove',['file'=>$filename])) break;
 			$basefilname = substr($filename, 0, -5);
 			$removed = 0;
 			for ($fileindex = 0; fs::isFile($spanfilename = fs::$siteRoot . 'var/backups/' . $basefilname . $fileindex . '.zip'); $fileindex++) {

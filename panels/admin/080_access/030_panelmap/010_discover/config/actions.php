@@ -14,6 +14,9 @@ $key = (string) http::dataset('key');
 if ($panel !== NULL && $key !== '') {
 	$map = $this->map;
 	$set = $map->projectSays($panel)[$key] ?? NULL;
+	if (in_array($this->action,['overrideConfig','toggleConfigRole','unsetConfig'],true)
+        && !\Systopic\System\Auth\Approval::confirmed('access.panel',['panel'=>$panel->path,'setting'=>$key,'change'=>$this->action,
+            'role'=>(string)http::dataset('role'),'current'=>$set])) return;
 	try {
 		switch ($this->action) {
 

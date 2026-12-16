@@ -33,6 +33,9 @@ if ($user->isBlocked && in_array($this->action, ['makeSuperuser', 'inviteCode', 
     \message::error('Unblock this account before granting access or sending an invitation.');
     return;
 }
+if (in_array($this->action,['makeSuperuser','revokeSuperuser','removeUser','blockUser','unblockUser'],true)
+    && !\Systopic\System\Auth\Approval::confirmed('users.'.$this->action,['user'=>(int)$user->id])) return;
+
 switch ($this->action) {
     case 'refreshDevices':
         $this->updateView('user');
@@ -94,6 +97,7 @@ switch ($this->action) {
 			break;
 		}
 		$value = (string) \http::values('value');
+		if ($field==='email' && !\Systopic\System\Auth\Approval::confirmed('users.updateUserEmail',['user'=>(int)$user->id,'email'=>$value])) break;
 		$problem = UserOperator::conflict($this->scope, $user, $field, $value);
 		if ($problem !== null) {
 			\message::error($problem)->target('account');
@@ -119,7 +123,9 @@ switch ($this->action) {
 		$role = $this->admin->role((int) \http::dataset('role_id'));
 		if ($role !== null && !$role->isBuiltin) {
 			$link = $this->admin->assignment($user, $role);
-			if ($link !== null) {
+			if (!\Systopic\System\Auth\Approval::confirmed($link ? 'users.removeRoleFromUser' : 'users.addRoleToUser',
+                ['user'=>(int)$user->id,'role'=>(int)$role->id])) break;
+            if ($link !== null) {
 				$this->scope->remove($link);
 			} else {
 				$link = new \Systopic\System\Tables\UsersAtRoles\Model();
@@ -191,6 +197,7 @@ switch ($this->action) {
 		break;
 
 	case 'clearSignIns':
+		if (!\Systopic\System\Auth\Approval::confirmed('users.clearSignIns',['user'=>(int)$user->id])) break;
 		if (!\Systopic\System\Auth\Session::isSuperuser()) {
 			\message::error('Only a superuser can delete a sign-in log.');
 		} else {
@@ -209,7 +216,8 @@ switch ($this->action) {
 			$this->updateView('lightbox');
 			break;
 		}
-		$by = \Systopic\System\Auth\Session::id();
+		if (!\Systopic\System\Auth\Approval::confirmed('users.inviteMail',['user'=>(int)$user->id,'email'=>(string)$user->email])) return;
+        $by = \Systopic\System\Auth\Session::id();
 		if ($this->action === 'inviteMail') {
 			$code = SignInCodes::create($user, $by, SignInCodes::INVITATION, Codes::INVITATION_LIFETIME);
 			if (CodeMail::send($user, $code)) {
@@ -228,6 +236,7 @@ switch ($this->action) {
 	case 'revokeDevice':
 		$device = DeviceQuery::byId($this->scope, (int) \http::dataset('device_id'));
 		if ($device !== NULL && (int) $device->relationId('user') === (int) $user->id) {
+			if (!\Systopic\System\Auth\Approval::confirmed('users.revokeDevice',['user'=>(int)$user->id,'device'=>(int)$device->id])) break;
 			Devices::revoke($device, 'admin');
 		}
 		$this->updateView('lightbox');

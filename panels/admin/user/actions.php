@@ -115,6 +115,7 @@ switch ($this->action) {
             \clientDocument::replaceInner($selector . ' [data-remote-feedback]', \message::flush('addDevice'));
             break;
         }
+        if ((int)$account->id !== (int)$this->me->id && !\Systopic\System\Auth\Approval::confirmed('users.createDeviceCode',['user'=>(int)$account->id])) return;
         $boxOffer = SignInCodes::offer($account, (int) $this->me->id);
         $offerName = trim((string) $account->fullname) ?: (string) $account->name;
         $offerSvg = \qr::svgMarkup(\qr::payload('url', ['url' => \Systopic\System\Auth\CodeMail::link($boxOffer['code'])]), 4, 'M', 'qr-code');
@@ -153,7 +154,12 @@ switch ($this->action) {
 		$account = $me ? SignInGrant::account($this->scope, $me, $this, (int) \http::posted('account', 0)) : null;
 		if ($account === null) {
 			\message::error('That account cannot be signed in.')->target('deviceBox');
-		} elseif (SignInCodes::approve((string) \http::posted('deviceCode', ''), $account, $me)) {
+		} elseif ((int)$account->id !== (int)$me->id &&
+            (!( $pendingDevice = SignInCodes::peekDeviceCode((string)\http::posted('deviceCode','')) )
+            || !\Systopic\System\Auth\Approval::confirmed('users.approveDeviceCode',
+                ['user'=>(int)$account->id,'request'=>(int)$pendingDevice->id]))) {
+            return;
+        } elseif (SignInCodes::approve((string) \http::posted('deviceCode', ''), $account, $me)) {
 			$this->deviceAllowed = true;
             \message::confirm('Allowed. Waiting for the other device to sign in.')->target('deviceBox');
             $watchCode = htmlspecialchars((string) \http::posted('deviceCode', ''), ENT_QUOTES);

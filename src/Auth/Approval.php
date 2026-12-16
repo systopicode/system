@@ -1,0 +1,118 @@
+<?php
+declare(strict_types=1);
+
+namespace Systopic\System\Auth;
+
+final class Approval
+{
+    /** Never replaces the action's own permissions. */
+    public static function link(): ?string
+    {
+        $origin = LocalApprovals::enabled() ? LocalApprovals::url() : getenv('FLUXO_APPROVAL_ORIGIN');
+        if (!$origin || (!LocalApprovals::enabled() && !preg_match('~^https://[a-z0-9.-]+$~D',$origin))) return null;
+        $identity = Session::current();
+        if (!$identity->isActive || $identity->recovery || !$identity->id) return null;
+        $config = getenv('FLUXO_APPROVAL_GROUPS');
+        if ($config !== false && !preg_match('/^[1-9][0-9]*(,[1-9][0-9]*)*$/D',$config)) return null;
+        $groups = $config === false ? [] : array_map('intval',explode(',',$config));
+        if (!self::eligible($identity->writeGroupIds,$groups,Session::hasRole('cmsAdmin'))) return null;
+        if ($setup=LocalApprovals::setup()) {
+            if ($identity->id!==$setup->actor || strcasecmp((string)$identity->user?->email,$setup->email)!==0) return null;
+            return $origin.'#'.$identity->id.'/setup/'.$setup->ticket(time()+300);
+        }
+        return rtrim($origin,'/').'/#'.$identity->id;
+    }
+
+    public static function eligible(array $writes, array $groups, bool $admin): bool
+    {
+        return $groups ? (bool) array_intersect($writes,$groups) : $admin;
+    }
+
+    /** Recheck permissions in the module on every attempt. Never store secrets in a request. */
+    public static function required(): bool
+    {
+        return LocalApprovals::enabled() || getenv('FLUXO_APPROVAL_ORIGIN')!==false || getenv('FLUXO_APPROVAL_REQUIRED')==='1';
+    }
+
+    public static function confirmed(string $action, array $target): bool
+    {
+        if (!self::required()) return true;
+        try {
+            if (session_status() !== PHP_SESSION_ACTIVE || !self::link()) {
+                unset($_SESSION['fluxoApprovals']);
+                throw new \RuntimeException('Not eligible.');
+            }
+            $actor = Session::id();
+            $now = time();
+            $intent = ['purpose'=>'system.action','actor'=>$actor,'action'=>$action,'target'=>$target];
+            $hash = hash('sha256',json_encode($intent,JSON_THROW_ON_ERROR));
+            $pending = $_SESSION['fluxoApprovals'] ?? [];
+            foreach ($pending as $k=>$row) if ($row['expires'] <= $now) unset($pending[$k]);
+            $_SESSION['fluxoApprovals'] = $pending;
+            if (isset($pending[$hash])) {
+                $body = $pending[$hash]['body'];
+                $order = json_decode($body,true,16,JSON_THROW_ON_ERROR);
+                $expected = $intent+['id'=>$order['id']??null,'issued'=>$order['issued']??null,'expires'=>$pending[$hash]['expires']];
+                if (!is_int($expected['issued']) || $expected['issued']>$now || $expected['expires']!==$expected['issued']+120
+                    || !hash_equals(json_encode($expected,JSON_FORCE_OBJECT|JSON_THROW_ON_ERROR),$body)) {
+                    unset($_SESSION['fluxoApprovals'][$hash]);
+                    throw new \RuntimeException('Request changed.');
+                }
+                if (self::proof($body) !== null && time() < $pending[$hash]['expires']) {
+                    unset($_SESSION['fluxoApprovals'][$hash]);
+                    return true;
+                }
+            } else {
+                if (count($pending)>=12) throw new \RuntimeException('Too many requests.');
+                $body = json_encode($intent+['id'=>bin2hex(random_bytes(16)),'issued'=>$now,'expires'=>$now+120],
+                    JSON_FORCE_OBJECT|JSON_THROW_ON_ERROR);
+                self::submit($body);
+                $_SESSION['fluxoApprovals'][$hash] = ['expires'=>$now+120,'body'=>$body];
+            }
+            \message::info('Confirm under Profile → Security → Manage approvals, then repeat this action within two minutes.');
+        } catch (\RuntimeException|\JsonException) {
+            \message::error('This action requires an authorised device and an available approval service.');
+        }
+        return false;
+    }
+
+    public static function submit(string $body): void
+    {
+        $request = json_decode($body,true,16,JSON_THROW_ON_ERROR);
+        if (!self::link() || ($request['actor'] ?? null) !== Session::id()) {
+            throw new \RuntimeException('Approval unavailable for this account.');
+        }
+        $reply = self::exchange(['submit'=>base64_encode($body)]);
+        if (($reply['id'] ?? '') !== hash('sha256',$body)) throw new \RuntimeException('Approval request failed.');
+    }
+
+    public static function proof(string $body): ?string
+    {
+        $proof = self::exchange(['read'=>hash('sha256',$body)])['signature'] ?? null;
+        $key = LocalApprovals::enabled() ? LocalApprovals::publicKey() : getenv('FLUXO_APPROVAL_PUBLIC_KEY');
+        if (!$proof || !is_string($proof) || !preg_match('/^[a-f0-9]{128}$/D',$proof)
+            || !$key || !preg_match('/^[a-f0-9]{64}$/D',$key)
+            || !sodium_crypto_sign_verify_detached(hex2bin($proof),"fluxo-approval-v1\n".$body,hex2bin($key))) return null;
+        return $proof;
+    }
+
+    private static function exchange(array $data): array
+    {
+        if (LocalApprovals::enabled()) return LocalApprovals::exchange($data);
+        $origin = getenv('FLUXO_APPROVAL_ORIGIN');
+        $token = getenv('FLUXO_APPROVAL_TOKEN');
+        if (!$origin || !preg_match('~^https://[a-z0-9.-]+$~D',$origin) || !$token || !preg_match('/^[a-f0-9]{64}$/D',$token)) {
+            throw new \RuntimeException('Approval service not configured.');
+        }
+        $client = curl_init($origin.'/');
+        curl_setopt_array($client, [
+            CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$token,'Content-Type: application/json'],
+            CURLOPT_POSTFIELDS=>json_encode($data,JSON_THROW_ON_ERROR), CURLOPT_RETURNTRANSFER=>true,
+            CURLOPT_CONNECTTIMEOUT=>2, CURLOPT_TIMEOUT=>4, CURLOPT_FOLLOWLOCATION=>false,
+        ]);
+        $out = curl_exec($client);
+        if (!is_string($out) || curl_getinfo($client,CURLINFO_RESPONSE_CODE)!==200 || strlen($out)>1024)
+            throw new \RuntimeException('Could not reach the approval service.');
+        return json_decode($out,true,4,JSON_THROW_ON_ERROR);
+    }
+}

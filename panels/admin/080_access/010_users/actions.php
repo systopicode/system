@@ -6,6 +6,10 @@ use Systopic\System\Tables\Roles\Operator as RoleOperator;
 use Systopic\System\Tables\Users\Operator as UserOperator;
 use Systopic\System\Tables\UsersAtRoles\Model as UserAtRole;
 
+if (in_array($this->action,['makeSuperuser','revokeSuperuser','removeUser','addRoleToUser','removeRoleFromUser'],true)
+    && !\Systopic\System\Auth\Approval::confirmed('users.'.$this->action,
+        ['user'=>(int)$this->user?->id,'role'=>(int)$this->role?->id])) return;
+
 switch ($this->action) {
     case 'refreshDevices':
         $renderStyle = 'none';
@@ -16,6 +20,7 @@ switch ($this->action) {
         break;
 
 	case 'addUser':
+		if (!\Systopic\System\Auth\Approval::confirmed('users.addUser',['type'=>$this->accountKind ?? 'user'])) break;
 		$rows = UserOperator::create(\Systopic\System\Auth\Session::id(), $this->admin->roleNamed('user'));
 		$screen = ($this->accountKind ?? '') === \Systopic\System\Tables\Users\Model::SCREEN;
 		if ($screen) {
@@ -58,6 +63,7 @@ switch ($this->action) {
 		break;
 
 	case 'addRole':
+		if (!\Systopic\System\Auth\Approval::confirmed('roles.addRole',[])) break;
 		$this->scope->save($role = RoleOperator::create());
 		$this->scope->save(RoleOperator::named($role));
 		$this->updateView('main');

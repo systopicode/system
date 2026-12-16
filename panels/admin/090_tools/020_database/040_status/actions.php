@@ -32,6 +32,7 @@ switch ($this->action) {
 		if ($selected === []) {
 			\message::error('Nothing to remove: ' . ($key === '' ? 'no action named.' : $key . ' is no longer an orphan.'));
 		} else {
+			if (!\Systopic\System\Auth\Approval::confirmed('database.removeOrphan',['item'=>$key,'plan'=>hash('sha256',serialize($selected))])) break;
 			$audit->apply($selected);
 			$failure = $audit->failures()[0] ?? null;
 			if ($failure === null) {

@@ -18,6 +18,8 @@ $types = array_values(array_intersect(array_keys(GroupPolicy::TYPES), array_filt
 $knownTemplates = array_keys((array) template::getAll());
 $submittedTemplates = array_filter((array) ($values['templates'] ?? []), 'is_string');
 $label = trim($values['label']);
+if (!\Systopic\System\Auth\Approval::confirmed('media.policy',['group'=>$name,'label'=>$label,'types'=>array_values($types),
+    'mode'=>$mode,'templates'=>array_values($submittedTemplates)])) return;
 $saved = EnvironmentFile::update(EnvironmentFile::PROJECT, static function (array $data) use ($keys, $label, $types, $mode, $knownTemplates, $submittedTemplates): ?array {
     $group = Tree::get($data, $keys);
     if (!is_array($group)) return null;

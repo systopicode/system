@@ -12,6 +12,8 @@
 
 use Systopic\System\Http\Assets;
 
+if (in_array($this->action,['publishAll','clearAll'],true)
+    && !\Systopic\System\Auth\Approval::confirmed('assets.'.$this->action,[])) return;
 switch ($this->action) {
 	case 'publishAll':
 		$count = Assets::publishAll();

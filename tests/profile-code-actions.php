@@ -4,6 +4,7 @@ namespace Systopic\System\Auth {
 class SignInCodes {
  public const BLOCKED='blocked';public static string $error='';public static array $offers=[];
  static function available(){return true;}static function offer($account,$by){self::$offers[]=[$account->id,$by];return ['user'=>$account->id,'code'=>'DEMO-ONLY','expires'=>time()+600];}
+ static function peekDeviceCode($code){return (object)["id"=>17];}
  static function approve($code,$account,$me){return $code!=='EXPI-RED1';}
 }
 class CodeMail {static function link($code){return '/auth/?code='.$code;}}

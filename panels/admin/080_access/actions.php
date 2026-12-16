@@ -11,6 +11,7 @@ switch ($this->action) {
 			? \Systopic\System\Queries\UserLookup\UserLookup::byId($this->scope, (int) \http::dataset('user_id'))
 			: NULL;
 		if ($target !== NULL && !$target->isSuperuser) {
+			if (!\Systopic\System\Auth\Approval::confirmed('users.hijackUser',['user'=>(int)$target->id])) break;
 			$actor = trim((string) \Systopic\System\Auth\Session::current()->name);
 			$user = $this->parent->child('user');
 			$user->state->hijackerId = \Systopic\System\Auth\Session::id();

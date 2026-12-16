@@ -15,6 +15,9 @@ $spanindex            = $this->parent->state->spanindex;
 $tmpdirpathNative    = fs::toNative($tmpdirpath);
 $backupdirpathNative = fs::toNative($backupdirpath);
 
+if (in_array($this->action,['extractMysqldump','extractSettings','extractMediaDir','finishRestore'],true)
+    && !\Systopic\System\Auth\BackupApproval::step('restore',$this->parent->state,$this->action)) return;
+
 switch ($this->action) {
 	case 'updateRestoreSelection':
 		$values = http::put()->values;
@@ -42,6 +45,7 @@ switch ($this->action) {
             break;
         }
 		$this->parent->takePostedSelection();
+        if (!\Systopic\System\Auth\BackupApproval::begin('restore',$this->parent->state,['file'=>http::get('name'),'folder'=>http::get('folder','var')])) break;
 		clearstatcache();
 		fsDir::get($tmpdirpath)->unlink(TRUE);
 		clearstatcache();

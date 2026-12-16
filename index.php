@@ -27,6 +27,7 @@ if (!file_exists($composerAutoload)) {
 	throw new RuntimeException('Please run "composer install".');
 }
 require $composerAutoload;
+\Systopic\System\Auth\LocalApprovals::boot($__projectRoot);
 
 /* * **************************** CLI (agents, tests) ************************** */
 // php public/index.php @request.json — replays a browser request from a JSON

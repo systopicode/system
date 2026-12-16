@@ -18,6 +18,8 @@ if ($role !== null) {
 		case 'updateRoleColor':
 		case 'updateRoleKey':
 			$field = strtolower(substr($this->action, 10));
+            if ($field === 'key' && !\Systopic\System\Auth\Approval::confirmed('roles.updateRoleKey',
+                ['role'=>(int)$role->id,'key'=>(string)\http::values('value')])) break;
 			$before = $field === 'key' || $field === 'name' ? $role->$field : NULL;
 			try {
 				$this->scope->save(RoleOperator::assign($role, $field, (string) \http::values('value')));
@@ -37,6 +39,9 @@ if ($role !== null) {
 			if ($group !== null && ($right === 'read' || $right === 'write')) {
 				$link = $this->admin->permission($group, $role);
 				$on = (bool) ($link?->$right ?? false);
+                $operation = 'groups.'.($on ? 'remove'.ucfirst($right).'RoleFromGroup' : 'add'.ucfirst($right).'RoleToGroup');
+                if (!\Systopic\System\Auth\Approval::confirmed($operation,
+                    ['group'=>(int)$group->id,'role'=>(int)$role->id])) break;
 				try {
 					$this->scope->write(...PermissionOperator::permit($link, $group, $role, $right, !$on));
 				} catch (\Throwable $e) {

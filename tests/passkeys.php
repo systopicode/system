@@ -230,12 +230,13 @@ http::$hostUrl = 'https://192.168.1.2';
 $_SERVER['HTTP_ORIGIN'] = http::$hostUrl;
 $_SERVER['REQUEST_METHOD'] = 'GET';
 Session::rememberReturn('/admin/pages/?id=43');
-$continuation = new class { public string $action='continueWithoutPasskey'; public string $form=''; public function updateView($view): void {} public function enterCms(float $delay=0, ?string $target=null): void { if ($delay !== 2.0) throw new RuntimeException('Expected two-second success state'); throw new TestRedirect($target ?? '/admin/'); } };
+$continuation = new class { public string $action='continueWithoutPasskey'; public function auth(): self { return $this; } public function viewHref(string $view): string { return '/auth/'.$view.'/'; } public string $form=''; public function updateView($view): void {} public function enterCms(float $delay=0, ?string $target=null): void { if ($delay !== 2.0) throw new RuntimeException('Expected two-second success state'); throw new TestRedirect($target ?? '/admin/'); } };
 $continue = function (): void { include dirname(__DIR__).'/panels/auth/actions.php'; };
 try { $continue->call($continuation); check('continuation redirects', false); }
 catch (TestRedirect $redirect) { check('IP access with expired setup proof can continue through ordinary navigation', $redirect->getMessage()==='/admin/pages/?id=43' && !Passkeys::setupPending()); }
-$as(null); $continue->call($continuation);
-check('expired session returns to normal login without a passkey error', $continuation->form==='login');
+$as(null);
+try { $continue->call($continuation); check('expired session redirects',false); }
+catch (TestRedirect $redirect) { check('expired session returns to normal login without a passkey error', $redirect->getMessage()==='/auth/login/'); }
 $as($user); http::$hostUrl='https://cms.example.test';
 unset($_SERVER['HTTP_ORIGIN'],$_SERVER['REQUEST_METHOD']);
 

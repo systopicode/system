@@ -86,6 +86,9 @@ $addPlainFiles = function (array $files, string $done) use ($closeZip, $tmpdirpa
 	}
 };
 
+if (in_array($this->action,['addMysqldump','addSettings','addMediaDir','finishBackup'],true)
+    && !\Systopic\System\Auth\BackupApproval::step('create',$this->parent->state,$this->action)) return;
+
 switch ($this->action) {
 	case 'updateBackupSettings':
 		$this->parent->updateState(http::put()->values);
@@ -99,6 +102,7 @@ switch ($this->action) {
 		break;
 	case 'createTaskList':
 		$this->parent->takePostedSelection();
+        if (!\Systopic\System\Auth\BackupApproval::begin('create',$this->parent->state)) break;
 		$this->parent->state->cancel = FALSE;
 		clearstatcache();
 		$tmpdir->unlink(TRUE);

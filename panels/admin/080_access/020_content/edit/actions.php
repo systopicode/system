@@ -29,6 +29,7 @@ switch ($this->action) {
 		$refresh();
 		break;
 	case 'removeGroup':
+        if (!\Systopic\System\Auth\Approval::confirmed('groups.removeGroup',['group'=>(int)$group->id])) break;
 		if ((int) $group->id === 1) {
 			break;
 		}
