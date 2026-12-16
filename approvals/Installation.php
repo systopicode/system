@@ -52,7 +52,8 @@ final class Installation
 
     public function verify(int $actor,string $ticket,string $secret): void
     {
-        $until=(int)$ticket;
+        if (!preg_match('/^([1-9][0-9]{0,10})\.[0-9a-f]{64}$/D',$ticket,$parts)) throw new DomainException();
+        $until=(int)$parts[1];
         if ($actor!==$this->actor || $until<=time() || $until>time()+300 || time()>=$this->expires
             || !hash_equals($this->ticket($until),$ticket) || !hash_equals($this->digest,hash('sha256',$secret))
             || self::pending($this->project)!=$this) throw new DomainException();

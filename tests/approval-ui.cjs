@@ -21,7 +21,7 @@ if(integrated){
  }else cli('setup',origin+'/project/',5,'admin@example.invalid');
  serverArgs=['-t',root+'/public',root+'/public/index.php'];
 }else{
-fs.writeFileSync(root+'/rights.json',JSON.stringify({5:['reload','trust.manage']}));
+fs.writeFileSync(root+'/rights.json',JSON.stringify({5:['reload','trust.manage','pages.publish']}));
 env.FLUXO_APPROVAL_TOKEN='a'.repeat(64);
 cli('init');}
 console.log(root);
@@ -72,7 +72,7 @@ let log='';server.stderr.on('data',v=>log+=v);
   return p;
  }
  const a=await page(1366);
- const id=async p=>(await p.innerText('#reference')).split(' ').pop();
+ const id=async p=>p.innerText('#reference strong');
  if(setup){
   assert(fs.existsSync(root+'/config/approvals.required'));
   assert(!fs.existsSync(root+'/config/approvals.setup.json'));
@@ -86,7 +86,7 @@ let log='';server.stderr.on('data',v=>log+=v);
    });call.on('error',no);call.end(JSON.stringify(data));
  });
  const issued=Math.floor(Date.now()/1000);
- const submit=action=>exchange({submit:payload=Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action,issued,expires:issued+40,id:'a'.repeat(32),server:1,device:'fluxo-1002',target:'b'.repeat(64),grant:'c'.repeat(32),parameters:{}})).toString('base64')});
+ const submit=action=>exchange({submit:payload=Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action,issued,expires:issued+40,id:'a'.repeat(32),server:1,device:'1002',target:'b'.repeat(64),grant:'c'.repeat(32),parameters:{}})).toString('base64')});
  assert((await submit('shell')).error);
  const request=await submit('reload');assert(request.id);
  await a.getByText('Approve',{exact:true}).waitFor({timeout:8000});
@@ -100,7 +100,26 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.getByText('Approve',{exact:true}).click();
  await a.getByText('No pending actions.').waitFor();
  assert.equal((await exchange({read:request.id})).signature.length,128);
+ assert((await a.innerText('#note')).includes('SERVER'));
+ const now=Math.floor(Date.now()/1000);
+ const systemOrder={purpose:'system.action',actor:5,action:'pages.publish',target:{node:12,page:10},id:'e'.repeat(32),issued:now,expires:now+120};
+ const denied=await exchange({submit:payload=Buffer.from(JSON.stringify(systemOrder)).toString('base64')});
+ assert(denied.id);
+ await a.getByText('Decline',{exact:true}).click({timeout:8500});
+ await a.getByText('No pending actions.').waitFor();
+ const rejected=await exchange({read:denied.id});
+ assert.equal(rejected.signature,null);
+ assert.equal(rejected.declined,true);
+ const retry={...systemOrder,id:'f'.repeat(32)};
+ const accepted=await exchange({submit:payload=Buffer.from(JSON.stringify(retry)).toString('base64')});
+ assert(accepted.id && accepted.id!==denied.id);
+ await a.getByText('Approve',{exact:true}).click({timeout:8500});
+ await a.getByText('No pending actions.').waitFor();
+ assert.equal((await exchange({read:accepted.id})).signature.length,128);
  await a.click('#invitePanel summary');
+ await a.fill('#subject','5');await a.fill('#email','admin@example.invalid');
+ await a.click('#invite');await a.locator('#inviteError').waitFor();
+ assert((await a.innerText('#inviteError')).includes('yourself'));
  await a.fill('#subject','7');await a.fill('#email','editor@example.invalid');
  if(integrated)await a.getByText('Signage',{exact:true}).click();
  await a.check('#permissions input[value=reload]');
@@ -116,13 +135,25 @@ let log='';server.stderr.on('data',v=>log+=v);
   assert.equal(await a.locator('header').count(),1);
   await a.screenshot({path:root+'/people'+width+'.png'});
  }
- a.once('dialog',d=>d.accept(ref.slice(-8)));
+ assert(!await a.evaluate(ref=>document.body.innerHTML.includes(ref),ref));
  await a.getByText('Verify and approve').click();
+ await a.click('#cancel');
+ await a.getByText('Verify and approve').click();
+ for(const width of [1366,820,390]){
+  await a.setViewportSize({width,height:820});
+  await a.waitForTimeout(200);
+  assert(await a.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
+  await a.screenshot({path:root+'/verify'+width+'.png'});
+ }
+ await a.fill('#suffix',ref.endsWith('00000000')?'ffffffff':'00000000');await a.click('#proceed');
+ await a.locator('#note').getByText(/Could not confirm/).waitFor();
+ await a.getByText('Verify and approve').click();
+ await a.fill('#suffix',ref.slice(-8));await a.click('#proceed');
  await a.getByText('Revoke access').waitFor();
  await invited.click('#unlock');await invited.locator('#devices article').waitFor();
  assert(await invited.locator('#management').isHidden());
- a.once('dialog',d=>d.accept());
  await a.getByText('Revoke access').click();
+ await a.click('#proceed');
  await a.locator('#people').getByText(/revoked/).waitFor();
  await invited.locator('#session').waitFor({state:'hidden',timeout:8500});
  assert(await invited.locator('#note').isVisible());
@@ -131,14 +162,30 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.getByText('Approve device').waitFor({timeout:8000});
  await a.screenshot({path:root+'/pending.png'});
  const secondId=await id(b);
- a.once('dialog',d=>d.accept(secondId.slice(-8)));
  await a.getByText('Approve device').click();
+ await a.fill('#suffix',secondId.slice(-8));await a.click('#proceed');
  await a.getByText('Revoke',{exact:true}).waitFor();
  await b.click('#unlock');await b.locator('#devices article').first().waitFor();
  await b.screenshot({path:root+'/mobile.png',fullPage:true});
  const tablet=await page(820);
  await a.getByText('Revoke',{exact:true}).click();
- await a.getByText('Revoke',{exact:true}).waitFor({state:'hidden'});
+ await a.click('#proceed');
+ await a.locator('#devices').getByText('Revoke',{exact:true}).waitFor({state:'hidden'});
+ const locked=a.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().step==='lock');
+ await a.click('#lock');
+ assert((await locked).ok());
+ assert.equal(await a.evaluate(async()=>{
+  try{await post({step:'begin',op:'invite',ref:''});return false}
+  catch(e){return e.message.includes('Could not confirm')}
+ }),true);
+ await a.locator('#access').waitFor();
+ assert.equal(await a.locator('#people article').count(),0);
+ await a.clock.install();
+ await a.click('#unlock');await a.locator('#session').waitFor();
+ await a.locator('#devices article').first().waitFor();
+ await a.clock.fastForward(301000);
+ await a.locator('#access').waitFor();
+ assert.equal(await a.locator('#requests article').count(),0);
  assert.deepEqual(errors,[]);
  assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
  console.log(cli('audit').slice(0,320),'PASS');

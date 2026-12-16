@@ -21,6 +21,7 @@ namespace Systopic\System\Auth {
             $submitted[hash('sha256',$body)]=$body;
             return json_encode(['id'=>hash('sha256',$body)]);
         }
+        if (isset($GLOBALS['declined'][$client->data['read']])) return json_encode(['declined'=>true,'signature'=>null]);
         return json_encode(['signature'=>$proofs[$client->data['read']] ?? null]);
     }
 }
@@ -50,6 +51,10 @@ namespace {
     $proofs[hash('sha256',$body)]=bin2hex(sodium_crypto_sign_detached("fluxo-approval-v1\n".$body,sodium_crypto_sign_secretkey($pair)));
     check('exact request',Approval::confirmed('pages.publish',['page'=>12]));
     check('one use',!Approval::confirmed('pages.publish',['page'=>12]));
+    $declined=[hash('sha256',end($submitted))=>true];
+    $count=count($submitted);
+    check('decline does not auto-resubmit', !Approval::confirmed('pages.publish',['page'=>12]) && count($submitted)===$count);
+    check('user can retry immediately', !Approval::confirmed('pages.publish',['page'=>12]) && count($submitted)===$count+1);
     $backup = (object)['backupFiles'=>true,'backupPageSettings'=>false,
         'taskList'=>[['action'=>'backupFiles'],['action'=>'finishBackup']],'taskListNextIndex'=>0];
     $guard = \Systopic\System\Auth\BackupApproval::class;

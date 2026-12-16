@@ -1,22 +1,29 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trusted devices · fluxo</title>
+<title>Approvals · fluxo</title>
 <link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
 <header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
 <main><h1>Approvals</h1>
-<p id="account"></p>
+<div class="bar"><p id="account"></p><button class="secondary" hidden id="lock">Lock</button></div>
+<p id="note" role="status" hidden></p>
+<section id="launch" hidden><h2>Start in your CMS</h2><p>Sign in, open your profile and select <strong>Security → Manage approvals</strong>. For the first browser choose <strong>Set up approvals</strong>.</p></section>
 <section id="new" hidden>
 <h2 id="registrationTitle">Register this browser</h2>
-<div hidden id="setup"><p>Choose the private file from installation. It works once. Then create a passkey on this browser.</p><label>Activation file<input type="file" id="activation" accept=".fluxo"></label></div>
-<p id="registrationHelp">Name this browser and create a passkey. An authorised person must then verify your browser ID.</p>
-<label>Device name<input id="label" maxlength="48" placeholder="Office MacBook" autocomplete="off"></label>
+<div hidden id="setup"><p>Use your private <strong>activate.fluxo</strong> file once to set up the first browser. Keep it private.</p><label>Activation file<input type="file" id="activation" accept=".fluxo"></label></div>
+<p id="registrationHelp">Create a passkey, then ask a trusted person to verify this browser. You can also use a browser you already approved.</p>
+<label>Browser name<input id="label" required maxlength="48" placeholder="Safari on my MacBook" autocomplete="off"></label>
+<p id="nextStep">When prompted, use your fingerprint, face or device unlock.</p>
 <button id="register">Register device</button></section>
 <section id="access" hidden>
 <h2 id="name"></h2>
-<p id="reference"></p>
+<p id="reference"></p><p id="countdown" hidden></p>
 <button id="unlock">Open approvals</button>
 <button id="retry" class="secondary" hidden>Start over</button></section>
-<p id="note" role="status"></p>
+<dialog id="decision" aria-labelledby="decisionTitle"><form method="dialog">
+<h2 id="decisionTitle"></h2><p id="decisionBody"></p><pre id="decisionInfo"></pre>
+<label id="compare">Last 8 characters<input id="suffix" maxlength="8" required pattern="[A-Fa-f0-9]{8}" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+<div class="buttons"><button id="proceed" value="ok">Verify with passkey</button><button class="secondary" id="cancel" type="button">Cancel</button></div>
+</form></dialog>
 <div id="session" hidden>
 <section><h2>Pending actions</h2><p>Check the action and destination. Decline any request you did not start.</p><div id="requests"></div></section>
 <section id="management" hidden>
@@ -26,7 +33,7 @@
 <label>CMS account ID<input id="subject" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
 <label>Email<input id="email" type="email" maxlength="254" required></label>
 <fieldset id="permissions"><legend>Permissions</legend></fieldset>
-<button id="invite">Send invitation</button></details>
+<p id="inviteHint">Select only the permissions this person needs. Managing trusted people also allows invitations.</p><p id="inviteError" role="alert" hidden></p><button id="invite">Create invitation</button></details>
 <div id="people"></div></section>
-<section><h2>Devices</h2><div id="devices"></div></section>
+<section><h2>Browsers</h2><p>Remove access for browsers you no longer use.</p><div id="devices"></div></section>
 </div></main><script src="./devices.js"></script></html>

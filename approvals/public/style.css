@@ -15,7 +15,23 @@ article details{margin:.5rem 0;color:#425762}
 summary,button{cursor:pointer}
 summary{padding:.75rem 0}
 :focus-visible{outline:3px solid #096880;outline-offset:3px}
-#note:not(:empty){border-left:4px solid #ae371f;background:white;padding:.75rem}
+#note{border-left:4px solid #ae371f;background:#fff2ee;color:#7f2a15;padding:.75rem 1rem;margin:1rem 0;overflow-wrap:anywhere}
+#note.success{border-color:#177347;color:#115e3a;background:#e4f5ea}
+.bar,.buttons{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.bar button{margin:0}
+dialog{max-width:min(92vw,30rem);padding:clamp(1rem,4vw,1.5rem);border:0;border-radius:.65rem;color:inherit;overflow-wrap:anywhere}
+dialog::backdrop{background:#10232f99}
+dialog form{margin:0}
+#decisionInfo{background:#eff3f4;padding:.8rem;border-radius:.3rem}
+#countdown,#nextStep,#inviteHint{font-size:.92rem}
+#countdown{font-weight:650;color:#1e3944}
+#suffix{letter-spacing:.14em}
+.buttons{margin-top:1rem}
+#decisionInfo{font-variant-numeric:tabular-nums}
+#account{overflow-wrap:anywhere;min-width:0}
+#inviteError{color:#972d0c}
+#reference strong{display:block;color:#172125;margin:.6rem 0;font-family:monospace;font-size:1rem}
+[hidden]{display:none!important}
 @media(max-width:480px){main{margin:1rem auto}h1{font-size:1.5rem}article button{margin-right:.25rem}}
 main{width:min(38rem,92%);margin:2rem auto;overflow-wrap:anywhere}
 section{margin:1rem 0;background:white;border:1px solid #c8d3d8;border-radius:.5rem;padding:clamp(1rem,3vw,1.5rem)}
@@ -26,9 +42,11 @@ button{background:#fcb60c;font-weight:650;cursor:pointer;border-color:transparen
 input[type=file]{padding:.4rem;font-size:.95rem;background:#fff}
 input::file-selector-button{font:inherit;padding:.5rem .75rem;border:0;border-radius:.25rem;background:#e6edef;color:#1e3944;margin-right:.6rem;cursor:pointer}
 #new{overflow-wrap:anywhere}
-button:disabled{opacity:.6}
+button:disabled{opacity:.6;cursor:default}
 .secondary{background:white;border-color:#96a8ae}
-input{display:block;width:100%}label{display:block;font-weight:600;margin-top:1rem}
+input{display:block;width:100%;margin-right:0;min-width:0}
+button{max-width:100%;overflow-wrap:anywhere}
+input:user-invalid:focus{border-color:#ae371f}label{display:block;font-weight:600;margin-top:1rem}
 article{border-top:1px solid #d5dee1;margin-top:1rem;padding-top:1rem}
 pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;unicode-bidi:isolate}
 #account{font-size:.92rem;font-weight:550;margin-bottom:1.6rem}

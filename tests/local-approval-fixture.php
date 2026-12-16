@@ -21,7 +21,9 @@ try {
         Approval::submit($body);
         $reply=['id'=>hash('sha256',$body)];
     } else {
-        $reply=['signature'=>Approval::proof(base64_decode($data['payload'],true))];
+        $body=base64_decode($data['payload'],true);
+        $reply=['signature'=>Approval::proof($body),
+            'declined'=>LocalApprovals::exchange(['read'=>hash('sha256',$body)])['declined']];
     }
 } catch (\RuntimeException) {
     $reply=['error'=>true];

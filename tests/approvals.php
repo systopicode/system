@@ -24,6 +24,21 @@ try {
     rejects('expired profile',fn()=>$setup->verify(5,$setup->ticket(time()-1),$secret));
     rejects('wrong activation file',fn()=>$setup->verify(5,$ticket,str_repeat('0',64)));
     $setup->verify(5,$ticket,$secret);
+    rejects('ticket with trailing data',fn()=>$setup->verify(5,$ticket."\n",$secret));
+    // A numeric MAC prefix followed by 'e' must never affect the timestamp.
+    $until=time()+60;
+    $probe=$settings;
+    for ($i=0;$i<5000;$i++) {
+        $probeSecret=hash('sha256','probe'.$i);
+        $probe['digest']=hash('sha256',$probeSecret);
+        $mac=hash_hmac('sha256',json_encode([$probe['url'],5,$probe['email'],$until],JSON_THROW_ON_ERROR),$probe['digest']);
+        if (preg_match('/^[0-9]+e[1-9]/',$mac)) break;
+    }
+    check('numeric exponent prefix fixture',$i<5000);
+    file_put_contents($config,json_encode($probe));
+    $probeSetup=$installation::pending($project);
+    $probeSetup->verify(5,$probeSetup->ticket($until),$probeSecret);
+    file_put_contents($config,json_encode($settings));
     touch($project.'/config/approvals.required');
     rejects('marker prevents reactivation',fn()=>$setup->verify(5,$ticket,$secret));
     unlink($project.'/config/approvals.required');
@@ -49,9 +64,33 @@ try {
     rejects('no second bootstrap',fn()=>$store->decide(5,'office','approve',$b));
     rejects('no self approval',fn()=>$store->decide(5,$b,'approve',$b));
     rejects('no cross account',fn()=>$store->decide(4,$a,'approve',$b));
+    $shown=array_column($store->listFor(5,$a)['devices'],'id');
+    check('pending identifier is truncated server-side',in_array(substr($b,0,24),$shown,true) && !in_array($b,$shown,true));
+    rejects('partial identifier cannot approve',fn()=>$store->decide(5,$a,'approve',substr($b,0,24)));
     $store->decide(5,$a,'approve',$b);
-    $body='{"action":"reload","actor":5}';
-    $ref=$store->request(5,$body,time()+30);
+    $command = static fn(int $actor)=>[
+        'purpose'=>'signage.maintenance','actor'=>$actor,'id'=>bin2hex(random_bytes(16)),
+        'server'=>12,'device'=>'1002','target'=>str_repeat('a',64),'grant'=>str_repeat('b',32),
+        'action'=>'reload','parameters'=>(object)[],'issued'=>time(),'expires'=>time()+40
+    ];
+    $sample=$command(5);
+    $body=json_encode($sample,JSON_THROW_ON_ERROR);
+    $ref=$store->request($body);
+    foreach ([
+        'invalid lifetime'=>['expires'=>$sample['issued']+41],
+        'already expired'=>['expires'=>time()-1],
+        'unexpected metadata'=>['title'=>'Other action'],
+        'mixed purpose'=>['purpose'=>'signage.publication'],
+        'control character'=>['parameters'=>['name'=>"Test\u{202e}"]],
+        'unexpected target'=>['target'=>''],
+        'invalid request id'=>['id'=>'short'],
+    ] as $test=>$changes) {
+        rejects($test,fn()=>$store->request(json_encode($changes+$sample,JSON_THROW_ON_ERROR)));
+    }
+    $declined=$store->request(json_encode($command(5)));
+    $store->decide(5,$a,'deny',$declined);
+    check('explicit decline', $store->result($declined)===['signature'=>null,'declined'=>true]);
+    rejects('declined request cannot be approved',fn()=>$store->decide(5,$b,'sign',$declined));
     file_put_contents($dir.'/rights.json','{}');
     rejects('permission removed before signature',fn()=>$store->decide(5,$b,'sign',$ref));
     file_put_contents($dir.'/rights.json','{"5":["reload"]}');
@@ -78,6 +117,7 @@ try {
     $inviteId=$store->listFor(5,$a)['people'][0]['id'];
     rejects('pending cannot sign',fn()=>$store->allowed(7,'reload'));
     $d=$store->enroll(7,'test','cred7','test','bind7');
+    check('invite masks comparison digits', $store->listFor(5,$a)['people'][0]['devices'][0]['id']===substr($d,0,24));
     $other=$store->enroll(7,'other','cred8','test','bind8');
     rejects('office cannot bypass invitation',fn()=>$store->decide(7,'office','approve',$d));
     rejects('wrong device',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$a));
@@ -85,7 +125,7 @@ try {
     rejects('second browser not trusted',fn()=>$store->device(7,$other));
     rejects('single use invite',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$d));
     rejects('limited rights',fn()=>$store->allowed(7,'publish'));
-    $ref=$store->request(7,'{"action":"reload","actor":7}',time()+30);
+    $ref=$store->request(json_encode($command(7)));
     $store->decide(7,$d,'sign',$ref);
     check('delegated signature',(bool)$store->signature($ref));
     $store->decide(5,$a,'withdraw',$inviteId);

@@ -99,7 +99,7 @@ if ($heading === '') {
 						<input type="text" class="is-locked" value="<?= $isScreen ? 'Screen' : 'Person' ?>" disabled tabindex="-1" aria-disabled="true">
 					</label>
 				</div>
-				<?php if (!$isMe && !$isScreen && ($approval = \Systopic\System\Auth\Approval::link())) { ?>
+				<?php if (!$isMe && !$isScreen && !\Systopic\System\Auth\LocalApprovals::setup() && ($approval = \Systopic\System\Auth\Approval::link())) { ?>
                     <p><a class="button" rel="noopener noreferrer" target="_blank" href="<?= $e($approval . '/' . (int)$user->id . '/' . rawurlencode((string)$user->email)) ?>">Manage trust</a></p>
                 <?php } ?>
                 <p class="accountLine">

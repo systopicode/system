@@ -199,7 +199,7 @@ final class Authority
             $person['roles'] = json_decode($person['roles'],true,4,JSON_THROW_ON_ERROR);
             if ($person['status']==='pending' && $person['expires']<=time()) $person['status']='expired';
             if ($person['status']==='pending') {
-                $person['devices']=$this->query("SELECT id,label,expires FROM devices WHERE actor=? AND status='pending' AND expires>?",
+                $person['devices']=$this->query("SELECT substr(id,1,24) AS id,label,expires FROM devices WHERE actor=? AND status='pending' AND expires>?",
                     [$person['actor'],time()])->fetchAll(PDO::FETCH_ASSOC);
             }
         }
@@ -290,10 +290,11 @@ final class Authority
         $person=$this->query('SELECT * FROM people WHERE id=?',[$parts[0]])->fetch(PDO::FETCH_ASSOC);
         if (!$person || $person['actor']===$actor || array_key_exists($person['actor'],$this->office())) throw new DomainException();
         $who=$person['actor'];
+        $roles=json_decode($person['roles'],true,4,JSON_THROW_ON_ERROR);
+        if (array_diff($roles,$this->actions($actor))) throw new DomainException();
         if ($op==='accept') {
-            $roles=json_decode($person['roles'],true,4,JSON_THROW_ON_ERROR);
             if ($person['status']!=='pending' || $person['expires']<=time() || count($parts)!==2
-                || array_diff($roles,array_keys(self::PERMISSIONS)) || array_diff($roles,$this->actions($actor))) throw new DomainException();
+                || array_diff($roles,array_keys(self::PERMISSIONS))) throw new DomainException();
             $q=$this->query("UPDATE devices SET status='active' WHERE actor=? AND id=? AND status='pending' AND expires>?",[$who,$parts[1],time()]);
             if ($q->rowCount()!==1) throw new DomainException();
             $this->query("DELETE FROM devices WHERE actor=? AND status='pending'",[$who]);
@@ -385,23 +386,86 @@ final class Authority
         $this->device($actor,$id);
         return $this->people($actor) + [
             'labels'=>self::PERMISSIONS,
-            'devices'=>$this->query("SELECT id,label,status,expires FROM devices WHERE actor=? AND
+            'devices'=>$this->query("SELECT CASE WHEN status='pending' THEN substr(id,1,24) ELSE id END AS id,label,status,expires FROM devices WHERE actor=? AND
                 (status='active' OR (status='pending' AND expires>?))", [$actor,time()])->fetchAll(PDO::FETCH_ASSOC),
             'requests'=>$this->query('SELECT id,body,expires FROM requests WHERE actor=? AND expires>? AND signature IS NULL',
                 [$actor,time()])->fetchAll(PDO::FETCH_ASSOC),
         ];
     }
 
-    public function request(int $actor, string $body, int $expires): string
+    /** Both the built-in and the separately hosted UI accept the same signed messages. */
+    private static function order(string $body): array
     {
-        $now = time();
-        if ($actor < 1 || $expires <= $now || $expires > $now+120 || strlen($body)>4096) throw new DomainException('Invalid request.');
-        $id = hash('sha256',$body);
-        $this->allowed($actor,json_decode($body,true,12,JSON_THROW_ON_ERROR)['action']);
+        if (strlen($body)>4096) throw new DomainException();
+        $order=json_decode($body,true,12,JSON_THROW_ON_ERROR);
+        $purpose=$order['purpose']??null;
+        $action=$order['action']??null;
+        $duration=match ($purpose) {
+            'signage.maintenance'=>40,
+            'system.action','signage.publication'=>120,
+            default=>throw new DomainException(),
+        };
+        $now=time();
+        if (!is_int($order['actor']??null) || $order['actor']<1 || !is_string($action)
+            || !isset(self::PERMISSIONS[$action]) || $action==='trust.manage'
+            || !is_string($order['id']??null) || !preg_match('/^[a-f0-9]{32}$/D',$order['id'])
+            || !is_int($order['issued']??null) || !is_int($order['expires']??null)
+            || $order['issued']>$now+5 || $order['expires']<=$now || $order['expires']<=$order['issued']
+            || $order['expires']-$order['issued']>$duration
+            || json_encode($order,JSON_THROW_ON_ERROR|JSON_FORCE_OBJECT)!==$body) throw new DomainException();
+
+        $fields=['actor','issued','expires','purpose','target','action','id'];
+        $hex=static fn($value)=>is_string($value) && preg_match('/^[a-f0-9]{64}$/D',$value);
+        if ($purpose==='system.action') {
+            if (!str_contains($action,'.') || !is_array($order['target']??null)) throw new DomainException();
+        } else {
+            $fields[]='server';
+            if (!is_int($order['server']??null) || $order['server']<1 || !$hex($order['target']??null)) throw new DomainException();
+            if ($purpose==='signage.publication') {
+                array_push($fields,'version','contentHash');
+                if (!in_array($action,['publish','deliver'],true) || !is_int($order['version']??null)
+                    || $order['version']<1 || !$hex($order['contentHash']??null)) throw new DomainException();
+            } else {
+                array_push($fields,'device','grant','parameters');
+                if (str_contains($action,'.') || in_array($action,['publish','deliver'],true)
+                    || !is_string($order['device']??null) || !preg_match('/^[0-9]{4}$/D',$order['device'])
+                    || !is_string($order['grant']??null) || !preg_match('/^[a-f0-9]{32}$/D',$order['grant'])
+                    || !is_array($order['parameters']??null)) throw new DomainException();
+            }
+        }
+        if (array_diff(array_keys($order),$fields)) throw new DomainException();
+        $check=static function (array $map) use (&$check) {
+            foreach ($map as $name=>$value) {
+                if (preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u',(string)$name)
+                    || (is_string($value) && preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u',$value))) throw new DomainException();
+                if (is_array($value)) $check($value);
+            }
+        };
+        $check($order);
+        return $order;
+    }
+
+    public function request(string $body): string
+    {
+        $order=self::order($body);
+        $actor=$order['actor'];
+        $expires=$order['expires'];
+        $now=time();
+        $id=hash('sha256',$body);
+        $this->allowed($actor,$order['action']);
         $this->query('DELETE FROM requests WHERE expires<?', [$now-300]);
         $this->query('INSERT INTO requests VALUES(?,?,?,?,NULL)', [$id,$actor,$body,$expires]);
         $this->audit($actor,'','request',$id,'pending');
         return $id;
+    }
+
+    public function result(string $id): array
+    {
+        $signature=$this->signature($id);
+        $declined=$signature===null && (bool)$this->query(
+            "SELECT 1 FROM audit WHERE reference=? AND operation='deny' AND result='ok' AND ts>? LIMIT 1",
+            [$id,time()-120])->fetchColumn();
+        return compact('signature','declined');
     }
 
     public function signature(string $id): ?string
@@ -411,7 +475,9 @@ final class Authority
             JOIN devices d ON d.id=a.device AND d.actor=r.actor AND d.status='active'
             WHERE r.id=? AND r.expires>?",[$id,time()])->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
-        $this->allowed($row['actor'],json_decode($row['body'],true,12,JSON_THROW_ON_ERROR)['action']);
+        $order=self::order($row['body']);
+        if ($order['actor']!==$row['actor'] || !hash_equals(hash('sha256',$row['body']),$id)) return null;
+        $this->allowed($row['actor'],$order['action']);
         return $row['signature'];
     }
 
@@ -439,9 +505,10 @@ final class Authority
             } elseif ($op === 'sign') {
                 $body = $this->query('SELECT body FROM requests WHERE actor=? AND id=? AND expires>? AND signature IS NULL',
                     [$actor,$ref,time()])->fetchColumn();
-                if (!$body || (json_decode($body,true,12,JSON_THROW_ON_ERROR)['actor']??null)!==$actor ||
-                    !hash_equals(hash('sha256',$body),$ref)) throw new DomainException('Request expired.');
-                $this->allowed($actor,json_decode($body,true,12,JSON_THROW_ON_ERROR)['action']);
+                if (!$body || !hash_equals(hash('sha256',$body),$ref)) throw new DomainException('Request expired.');
+                $order=self::order($body);
+                if ($order['actor']!==$actor) throw new DomainException();
+                $this->allowed($actor,$order['action']);
                 $sig = sodium_crypto_sign_detached("fluxo-approval-v1\n".$body, file_get_contents($this->dir.'/sign.key'));
                 $q = $this->query('UPDATE requests SET signature=? WHERE id=? AND expires>? AND signature IS NULL',[bin2hex($sig),$ref,time()]);
             } elseif ($op === 'deny') {

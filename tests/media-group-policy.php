@@ -51,9 +51,10 @@ check("format label falls back to key",mediaFormats::label("legacy",[])==="legac
 check("format label displayed",mediaFormats::label("bg",["label"=>"Background"])==="Background");
 
 mediaFormats::add(["labelTest"=>["label"=>"Background image","megapixels"=>2]]);
-check("WYSIWYG format map uses label",str_starts_with(mediaFormats::editorImages()["labelTest"],"Background image ("));
-
-mediaFormats::add(["zOrder"=>["label"=>"First","megapixels"=>1],"aOrder"=>["label"=>"Second","megapixels"=>1]]);
-check("configured image order preserved",array_search("zOrder",array_keys(mediaFormats::editorImages())) < array_search("aOrder",array_keys(mediaFormats::editorImages())));
+check("legacy format label retained",mediaFormats::label("labelTest")==="Background image");
+\Systopic\System\Media\Variants::configure(["16:9","4:3"],[1]);
+check("WYSIWYG only offers configured ratios",mediaFormats::editorImages()===["16by9"=>"16:9","4by3"=>"4:3"]);
+\Systopic\System\Media\Variants::configure(["4:3","16:9"],[1]);
+check("declared ratios sorted wide to narrow",mediaFormats::editorImages()===["16by9"=>"16:9","4by3"=>"4:3"]);
 if(!defined("VIDEO_FORMATS"))define("VIDEO_FORMATS",["zClip"=>["label"=>"Preview","max_width"=>1280],"aClip"=>["max_width"=>640]]);
 check("video labels and legacy fallback",mediaFormats::editorVideos()===["zClip"=>"Preview (1280 px)","aClip"=>"aClip (640 px)"]);

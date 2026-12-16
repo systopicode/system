@@ -76,14 +76,8 @@ final class LocalApprovals
         require_once dirname(__DIR__,2).'/approvals/Authority.php';
         try {
             $store = new Authority(self::$directory);
-            if (isset($data['read'])) return ['signature'=>$store->signature($data['read'])];
-            $body = base64_decode($data['submit'],true);
-            $order = json_decode($body,true,16,JSON_THROW_ON_ERROR);
-            if (!in_array($order['purpose'],['system.action','signage.maintenance','signage.publication'],true)
-                || $order['action']==='trust.manage' || !isset($order['target'])
-                || !is_int($order['issued']) || $order['issued']>time()+5 || $order['expires']-$order['issued']>120
-                || !preg_match('/^[a-f0-9]{32}$/D',$order['id'])) throw new \DomainException();
-            return ['id'=>$store->request($order['actor'],$body,$order['expires'])];
+            if (isset($data['read'])) return $store->result($data['read']);
+            return ['id'=>$store->request(base64_decode($data['submit'],true))];
         } catch (\Throwable $e) {
             throw new \RuntimeException('Cannot verify local approvals.',0,$e);
         }

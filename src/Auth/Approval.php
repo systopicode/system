@@ -58,7 +58,13 @@ final class Approval
                     unset($_SESSION['fluxoApprovals'][$hash]);
                     throw new \RuntimeException('Request changed.');
                 }
-                if (self::proof($body) !== null && time() < $pending[$hash]['expires']) {
+                $reply=self::exchange(['read'=>hash('sha256',$body)]);
+                if (($reply['declined']??false)===true) {
+                    unset($_SESSION['fluxoApprovals'][$hash]);
+                    \message::error('This request was declined. Nothing changed. Repeat the action to request a new approval.');
+                    return false;
+                }
+                if (self::verifiedProof($body,$reply) !== null && time() < $pending[$hash]['expires']) {
                     unset($_SESSION['fluxoApprovals'][$hash]);
                     return true;
                 }
@@ -88,7 +94,12 @@ final class Approval
 
     public static function proof(string $body): ?string
     {
-        $proof = self::exchange(['read'=>hash('sha256',$body)])['signature'] ?? null;
+        return self::verifiedProof($body,self::exchange(['read'=>hash('sha256',$body)]));
+    }
+
+    private static function verifiedProof(string $body,array $reply): ?string
+    {
+        $proof = $reply['signature'] ?? null;
         $key = LocalApprovals::enabled() ? LocalApprovals::publicKey() : getenv('FLUXO_APPROVAL_PUBLIC_KEY');
         if (!$proof || !is_string($proof) || !preg_match('/^[a-f0-9]{128}$/D',$proof)
             || !$key || !preg_match('/^[a-f0-9]{64}$/D',$key)

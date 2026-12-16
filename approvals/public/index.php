@@ -56,25 +56,8 @@ if (!isset($localDirectory) && isset($_SERVER['HTTP_AUTHORIZATION'])) {
         if ($_SERVER['REQUEST_METHOD']!=='POST' || !$token || !preg_match('/^[a-f0-9]{64}$/D',$token)
             || !hash_equals('Bearer '.$token,$_SERVER['HTTP_AUTHORIZATION'])) throw new DomainException();
         $message=json_decode(file_get_contents('php://input',false,null,0,8192),true,4,JSON_THROW_ON_ERROR);
-        if (isset($message['read'])) respond(['signature'=>$store->signature($message['read'])]);
-        $body=base64_decode($message['submit'],true);
-        $order=json_decode($body,true,10,JSON_THROW_ON_ERROR);
-        if (!is_int($order['actor']) || !is_int($order['expires']) || !is_string($order['action'])
-            || !is_int($order['issued']) || $order['issued']>time()+5 || $order['expires']-$order['issued']>120
-            || !preg_match('/^[a-f0-9]{32}$/D',$order['id']) || !isset($order['target'])
-            || json_encode($order,JSON_THROW_ON_ERROR|JSON_FORCE_OBJECT)!==$body) throw new DomainException();
-        if (!is_string($order['action']) || !preg_match('/^[a-zA-Z][a-zA-Z0-9.]{0,80}$/D',$order['action'])
-            || !is_int($order['actor']) || $order['actor'] < 1
-            || !is_string($order['purpose']??null)
-            || !in_array($order['purpose'],['system.action','signage.maintenance','signage.publication'],true)
-            || preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u',implode('',array_keys($order)))) throw new DomainException();
-        array_walk_recursive($order, static function ($value,$key) {
-            if (preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u',(string)$key)
-                || (is_string($value) && preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u',$value))) throw new DomainException();
-        });
-        if ($order['action']==='trust.manage') throw new DomainException();
-        $store->allowed($order['actor'],$order['action']);
-        respond(['id'=>$store->request($order['actor'],$body,$order['expires'])]);
+        if (isset($message['read'])) respond($store->result($message['read']));
+        respond(['id'=>$store->request(base64_decode($message['submit'],true))]);
     } catch (Throwable $e) {
         $store->audit(0,'','submission','','failed');
         http_response_code(403);
@@ -93,8 +76,22 @@ try {
     $actor = $v['actor'];
     $id = $v['device'] ?? '';
     if (!is_int($actor) || $actor<1 || !is_string($id) || strlen($id)>32) throw new DomainException();
-    $enrolling = $v['step']==='begin' ? ($v['op']??'')==='enroll' :
-        ($v['step']==='finish' && ($_SESSION['request'][2]??'')==='enroll');
+    if (($v['step']??null)==='lock') {
+        $_SESSION=[];
+        session_destroy();
+        respond(['ok'=>true]);
+    }
+    $operation=match ($v['step']??null) {
+        'begin'=>$v['op']??null,
+        'finish'=>$_SESSION['request'][2]??null,
+        'list'=>'list',
+        default=>throw new DomainException(),
+    };
+    $enrolling=$operation==='enroll';
+    if (!$enrolling && $operation!=='open' &&
+        (($_SESSION['access']??null)!==[$actor,$id] || time()>=($_SESSION['until']??0))) {
+        throw new DomainException();
+    }
     if (isset($installation)) {
         if (!$enrolling) throw new DomainException();
         $installation->verify($actor,$v['ticket']??'',$v['activation']??'');
@@ -103,7 +100,6 @@ try {
     else $store->allowed($actor);
     $web = new WebAuthn('Fluxo',parse_url($origin,PHP_URL_HOST),['none'],true);
     if ($v['step']==='list') {
-        if (($_SESSION['access']??null)!==[$actor,$id] || time() >= $_SESSION['until']) throw new DomainException();
         respond($store->listFor($actor,$id));
     }
     if ($v['step']==='begin') {
