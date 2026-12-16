@@ -67,13 +67,15 @@ class str implements clientData {
 	}
 
 	static function formatbytes($filenameOrSize, $precision = 3) { // precision anzahl stellen insgesamt
-		if (fs::isFile($filenameOrSize)) {
-			$filesize = fs::filesize($filenameOrSize);
-		} elseif (is_int($filenameOrSize)) {
+		if (is_int($filenameOrSize)) {
 			$filesize = $filenameOrSize;
+		} elseif (fs::isFile($filenameOrSize)) {
+			$filesize = fs::filesize($filenameOrSize);
 		} else {
 			return '--';
 		}
+		if ($filesize === false || $filesize < 0) return '--';
+		if ($filesize === 0) return "0\u{00A0}Byte";
 		$base = log($filesize, 1024);
 		$suffixes = array('Byte', 'KB', 'MB', 'GB', 'TB');
 		$size = pow(1024, $base - floor($base));

@@ -355,6 +355,7 @@ body.dragging .dashWidgets .dashWidget > div.sort.v{
 
 .dashList small,
 .dashBackup small{
+	overflow-wrap: anywhere;
 	color: var(--cmsSubText);
 	font-size: 0.78rem;
 }
