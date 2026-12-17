@@ -1100,7 +1100,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
             widget.querySelector('[role=status]').textContent = 'Maintenance ended. Check access to reconnect.';
             widget.querySelector('.button.ajax')?.remove();
             const panel = widget.closest('.pylonSheetDetail');
-            panel?.querySelectorAll('[data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
+            panel?.querySelectorAll('[data-on_click="usbInput"], [data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
                 .forEach(el => { el.disabled = true; });
         }, Number(this.dataset.seconds) * 1000);
         if (!this.dataset.pending) return;
@@ -1110,7 +1110,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
             if (!server?.call || server.inFlight || document.hidden || !navigator.onLine ||
                 document.querySelector('dialog[open]:not([data-screenshot])') || document.activeElement?.matches('input,textarea,select')) return;
             if (Date.now() >= until) clearInterval(this.timer);
-            const dataset = {kind: 'player', object_id: this.dataset.player, feedback: 'none'};
+            const dataset = {kind: this.dataset.server ? 'server' : 'player', object_id: this.dataset.server || this.dataset.player, feedback: 'none'};
             const request = new server.call({method: 'put', dataset, history: false});
             request.background = true;
             request.send({path: [], action: 'maintenanceResult'});

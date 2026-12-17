@@ -7,7 +7,7 @@ function wait(req){return new Promise((ok,fail)=>{req.onsuccess=()=>ok(req.resul
 function summary(task,actor){
  const lines=[task.purpose==='system.action'?'CMS · Account '+actor:'Signage · Account '+actor];
   if(task.server)lines.push('SERVER · '+(task.serverName?task.serverName+' (#'+task.server+')':'#'+task.server));
-  if(task.device)lines.push('PLAYER · fluxo-'+task.device);
+  if(task.device)lines.push((task.parameters?.role==='SERVER'?'SERVER':'PLAYER')+' · fluxo-'+task.device);
   if(task.version)lines.push('Version · '+task.version);
   for(const [field,value] of Object.entries(task)){
    if(['server','serverName','device','version','actor','purpose','action','id','expires','issued','grant'].includes(field))continue;
@@ -15,6 +15,9 @@ function summary(task,actor){
     lines.push('Target fingerprint · '+value);continue;
    }
    if(field==='parameters' && JSON.stringify(value)==='{}')continue;
+   if(field==='parameters' && task.action==='signage.manage'){
+    lines.push('Action · '+value.operation,'USB port · '+value.port,'USB model · '+value.model,'Attachment fingerprint · '+value.instance);continue;
+   }
    if(field==='target' && value && typeof value==='object'){
     for(const [k,v] of Object.entries(value)){
      if(k==='revision')continue;
@@ -81,10 +84,11 @@ export async function review(actor,ref,tag,onCancelled){
  const dialog=new DOMParser().parseFromString(await template.text(),'text/html').querySelector('#decision');
  const el=id=>dialog.querySelector('#'+id);
  const target=order.purpose==='system.action'?order.target:{};
+ const usb=order.purpose==='signage.maintenance'&&order.action==='signage.manage';
  const managing=['signage.manage','signage.remove'].includes(order.action);
  const pairing=managing&&target.change==='Create connection link';
  const publishing=order.purpose==='signage.publication';
- el('decisionTitle').textContent=pairing?'Get connection link':managing&&target.change?target.change:title;
+ el('decisionTitle').textContent=usb?order.parameters.operation:pairing?'Get connection link':managing&&target.change?target.change:title;
  const details=document.createElement('div');
  details.id='decisionInfo';
  details.className='fieldGrid is-stack';
@@ -104,13 +108,14 @@ export async function review(actor,ref,tag,onCancelled){
  }else{
   el('decisionBody').textContent=publishing
    ? order.action==='publish'?'This updates all assigned screens on this SERVER. Check the version and SERVER in Signage → Devices.':'Send this version to the SERVER without switching playback.'
+   : usb?'Compare the device ID, USB port and model. This changes access for the attached input device until it is unplugged.'
    : managing&&target.playerName?'Compare the PLAYER name and device ID with the list in SERVER Config → PLAYERS. This adds the PLAYER to Signage.'
    : managing?'Compare the device details with Signage → Devices. Cancel if you did not request this change.'
    :'Check the request against the change you made in the CMS. Cancel if you did not request it.';
   const technical=[];
   for(const line of summary(order,actor).split('\n').slice(1)){
    const [label,...rest]=line.split(' · '),value=rest.join(' · ');
-   if(!value||label==='Change'&&managing)continue;
+   if(!value||label==='Change'&&managing||usb&&label==='Action')continue;
    if(/fingerprint|hash/i.test(label)||/^[a-f0-9]{64}$/.test(value)){technical.push(line);continue}
    field(({'Server Name':'SERVER','Player Name':'PLAYER',Device:'Device ID'})[label]||label,value);
   }

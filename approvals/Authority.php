@@ -497,7 +497,16 @@ final class Authority
                     || $order['version']<1 || !$hex($order['contentHash']??null)) throw new DomainException();
             } else {
                 array_push($fields,'device','grant','parameters');
-                if (str_contains($action,'.') || in_array($action,['publish','deliver'],true)
+                if ($action === 'signage.manage') {
+                    $params = $order['parameters'] ?? null;
+                    if (!is_array($params) || count($params) !== 5 || !$hex($params['instance'] ?? null)
+                        || !in_array($params['role'] ?? null, ['SERVER','PLAYER'], true)
+                        || !in_array($params['operation'] ?? null, ['Allow USB input','Block USB input'], true)
+                        || !is_string($params['port'] ?? null) || strlen($params['port']) > 24
+                        || !preg_match('/^[0-9]+-[0-9]+(?:[.][0-9]+)*$/D', $params['port'])
+                        || !is_string($params['model'] ?? null) || !preg_match('/^[0-9a-f]{4}:[0-9a-f]{4}$/D', $params['model'])) throw new DomainException();
+                }
+                if ((str_contains($action,'.') && $action !== 'signage.manage') || in_array($action,['publish','deliver'],true)
                     || !is_string($order['device']??null) || !preg_match('/^[0-9]{4}$/D',$order['device'])
                     || !is_string($order['grant']??null) || !preg_match('/^[a-f0-9]{32}$/D',$order['grant'])
                     || !is_array($order['parameters']??null)) throw new DomainException();

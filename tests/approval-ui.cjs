@@ -320,6 +320,24 @@ let log='';server.stderr.on('data',v=>log+=v);
     else await p.click(width===1366?'#inline-proceed':'#inline-cancel');
     await dialog.waitFor({state:'detached'});
    }
+   const now=Math.floor(Date.now()/1000);
+   const usb=direct({submit:Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action:'signage.manage',
+    target:'a'.repeat(64),server:2,device:'1002',grant:'b'.repeat(32),parameters:{operation:'Allow USB input',role:'PLAYER',
+      model:'abcd:1234',port:'2-1.3',instance:'e'.repeat(64)},id:'d'.repeat(32),issued:now,expires:now+40})).toString('base64')});
+   await p.evaluate(request=>{window.usbReview=window.fluxoReview(request)},usb.request);
+   const usbDialog=p.locator('#inline-decision[open]');
+   await usbDialog.waitFor();
+   for(const expected of ['Allow USB input','fluxo-1002','2-1.3','abcd:1234'])assert((await usbDialog.innerText()).includes(expected));
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    assert(await usbDialog.locator('section').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.waitForTimeout(450);
+    await p.screenshot({path:root+'/usb'+width+'.png'});
+   }
+   await p.click('#inline-proceed');
+   await usbDialog.waitFor({state:'detached'});
+   await p.evaluate(()=>window.usbReview);
+   console.log('PASS USB device, model, port and passkey');
    const publication=op=>JSON.parse(cp.execFileSync('php',[require('path').resolve('../signage/server/tests/publication-fixture.php'),op],
     {env,cwd:root,encoding:'utf8'}));
    for(const method of ['close','escape','passkey']){
