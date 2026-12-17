@@ -259,7 +259,8 @@ let log='';server.stderr.on('data',v=>log+=v);
     assert(!/revision|aaaaaaa|addManagedPlayer/.test(await dialog.innerText()));
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await p.screenshot({path:root+'/player'+width+'.png'});
-    await p.click(width===1366?'#inline-proceed':'#inline-cancel');
+    if(width===820)await p.keyboard.press('Escape');
+    else await p.click(width===1366?'#inline-proceed':'#inline-cancel');
     await dialog.waitFor({state:'detached'});
    }
    const publication=op=>JSON.parse(cp.execFileSync('php',[require('path').resolve('../signage/server/tests/publication-fixture.php'),op],
@@ -276,9 +277,18 @@ let log='';server.stderr.on('data',v=>log+=v);
    await p.evaluate(()=>{new sys.core.server.call({method:'put'}).send({path:[],action:'deliver'})});
    await p.locator('#inline-decision[open]').waitFor();
    assert.match(await p.innerText('#inline-decision'),/Version\s+4/);
-   assert.equal(await p.locator('#inline-decision footer button i').count(),2);
+   const review=p.locator('#inline-decision');
+   assert.equal(await review.locator('header .barmenu button[aria-label="Close"] .cmsIcon-xmark').count(),1);
+   assert.equal(await review.locator('footer button').count(),1);
+   assert.equal(await review.locator('footer button .cmsIcon-user-viewfinder').count(),1);
    assert.match(await p.innerText('#inline-decision'),/fluxo-1001/);
-   await p.screenshot({path:root+'/publish.png'});
+   for(const width of [390,820,1920]){
+    await p.setViewportSize({width,height:900});
+    assert(await review.locator('section').evaluate(el=>el.offsetWidth<= (innerWidth<=1024 ? innerWidth : 38*parseFloat(getComputedStyle(document.documentElement).fontSize)+1) && el.scrollWidth<=el.clientWidth));
+    await p.waitForTimeout(400);
+    await p.screenshot({path:root+'/publish'+width+'.png'});
+   }
+   await p.setViewportSize({width:1366,height:900});
    await p.click('#inline-proceed');
    await p.locator('#inline-decision').waitFor({state:'detached'});
    const approved=publication('read');

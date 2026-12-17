@@ -1004,15 +1004,22 @@ document.addEventListener('submit', function (event) {
     }
 }, true);
 
-// Refresh only the read-only region. Leave unsaved form fields intact.
+// Relay handles device changes. Approval decisions can expire without a database write.
 if (!customElements.get('cms-live-status')) customElements.define('cms-live-status', class extends HTMLElement {
     connectedCallback() {
         this.disconnectedCallback();
         this.timer = setInterval(() => {
-            if (document.hidden || !navigator.onLine || !this.getClientRects().length ||
-                this.querySelector('[role=status]')?.contains(document.activeElement) ||
-                document.querySelector('dialog[open]') || window.sys?.core?.server?.inFlight) return;
-            this.querySelector(':scope > button[data-on_click="publicationStatus"][data-feedback="none"]')?.click();
+            const server = window.sys?.core?.server;
+            const target = this.closest('[data-kind][data-object_id]');
+            if (!server?.call || server.inFlight || !target || document.hidden || !navigator.onLine ||
+                !this.getClientRects().length || document.querySelector('dialog[open]') ||
+                this.querySelector('[role=status]')?.contains(document.activeElement)) return;
+            if (sys.singletons?.relay?.__data?.enabled && !this.querySelector('[data-awaiting-approval]')) return;
+
+            const {kind, object_id} = target.dataset;
+            const request = new server.call({method: 'put', dataset: {kind, object_id, feedback: 'none'}, history: false});
+            request.background = true;
+            request.send({path: [], action: 'publicationStatus'});
         }, 10000);
     }
 

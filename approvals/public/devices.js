@@ -76,7 +76,6 @@ export async function review(actor,ref,tag){
  const managing=['signage.manage','signage.remove'].includes(order.action);
  const pairing=managing&&target.change==='Create connection link';
  const publishing=order.purpose==='signage.publication';
- dialog.dataset.size='1';
  el('decisionTitle').textContent=pairing?'Get connection link':managing&&target.change?target.change:title;
  const details=document.createElement('div');
  details.id='decisionInfo';
@@ -148,6 +147,14 @@ export async function review(actor,ref,tag){
 export function mount(root) {
 if (window !== top) throw Error('Open approvals in your own browser window.');
 const profile = root !== document;
+// Standalone approvals do not load the CMS icon stylesheet.
+if (!profile) {
+ const icons=document.getElementById('decisionIcons')?.content;
+ if(icons){
+  document.querySelector('#cancel i').append(icons.firstElementChild);
+  document.querySelector('#proceed i').append(icons.firstElementChild);
+ }
+}
 const loginOffer = profile ? root.dataset.loginOffer : '';
 const $ = id => root.querySelector('#' + (profile ? 'approval-' : '') + id);
 const [account,setup,token] = (profile ? root.dataset.account : location.hash.slice(1)).split('/');

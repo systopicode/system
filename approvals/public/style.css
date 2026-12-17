@@ -22,6 +22,14 @@ summary{padding:.75rem 0}
 dialog{max-width:min(92vw,30rem);padding:clamp(1rem,4vw,1.5rem);border:0;border-radius:.65rem;color:inherit;overflow-wrap:anywhere}
 dialog::backdrop{background:#10232f99}
 dialog form{margin:0}
+#approvals dialog section{padding:0;margin:0;border:0}
+dialog header,dialog button{display:flex;align-items:center;gap:.6rem}
+dialog header{justify-content:space-between}
+dialog header :is(h1,ul,button){margin:0;padding:0;list-style:none}
+dialog header h1{font-size:1.3rem}
+dialog header button{background:transparent;justify-content:center;min-width:48px}
+dialog button svg{display:block;width:1.25rem;height:1.25rem}
+dialog .buttons{justify-content:flex-end}
 #decisionInfo{background:#eff3f4;padding:.8rem;border-radius:.3rem}
 #countdown,#nextStep,#inviteHint{font-size:.92rem}
 #countdown{font-weight:650;color:#1e3944}
