@@ -462,6 +462,40 @@ final class Authority
     }
 
     /** Both the built-in and the separately hosted UI accept the same signed messages. */
+    private static function serverSetting(mixed $params): bool
+    {
+        if (!is_array($params) || ($params['role'] ?? '') !== 'SERVER') return false;
+        $fields = match ($params['operation'] ?? '') {
+            'Disable remote control' => [],
+            'End extended maintenance' => ['player', 'window'],
+            'Save SERVER name', 'Remove feed' => ['name'],
+            'Save feed' => ['name', 'url', 'minutes'],
+            'Set PLAYER website' => ['player', 'url', 'hosts', 'fingerprint'],
+            'Remove PLAYER website' => ['player'],
+            'Revoke internet access' => ['instance', 'address'],
+            default => null,
+        };
+        if ($fields === null || count($params) !== count($fields)+2) return false;
+        foreach ($fields as $field) {
+            $value = $params[$field] ?? null;
+            if ($field === 'minutes') {
+                if (!is_int($value) || $value < 5 || $value > 1440) return false;
+                continue;
+            }
+            if (!is_string($value) || !match ($field) {
+                'player' => preg_match('/^[0-9]{4}$/D', $value),
+                'window' => preg_match('/^[a-f0-9]{32}$/D', $value),
+                'instance', 'fingerprint' => preg_match('/^[a-f0-9]{64}$/D', $value),
+                'address' => filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4),
+                'name' => $params['operation'] === 'Save SERVER name' ? preg_match('/^.{0,80}$/uD', $value)
+                    : ($value !== 'policy' && preg_match('/^[a-z][a-z0-9-]{0,31}$/D', $value)),
+                'url' => strlen($value) <= 1024 && preg_match('~^https://[a-z0-9.-]+(?::443)?(?:/[^#\s]*)?$~iD', $value),
+                'hosts' => strlen($value) <= 768 && preg_match('/^[a-z0-9 .-]*$/iD', $value),
+            }) return false;
+        }
+        return true;
+    }
+
     private static function order(string $body): array
     {
         if (strlen($body)>4096) throw new DomainException();
@@ -500,7 +534,7 @@ final class Authority
             } else {
                 array_push($fields,'device','grant','parameters');
                 $params = $order['parameters'] ?? null;
-                if ($action === 'signage.manage' && $params !== ['role'=>'SERVER','operation'=>'Disable remote control']) {
+                if ($action === 'signage.manage' && !self::serverSetting($params)) {
                     if (!is_array($params) || count($params) !== 5 || !$hex($params['instance'] ?? null)
                         || !in_array($params['role'] ?? null, ['SERVER','PLAYER'], true)
                         || !in_array($params['operation'] ?? null, ['Allow USB input','Block USB input'], true)

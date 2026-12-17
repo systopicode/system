@@ -17,6 +17,10 @@ function summary(task,actor){
    if(field==='parameters' && JSON.stringify(value)==='{}')continue;
    if(field==='parameters' && task.action==='signage.manage'){
     lines.push('Action · '+value.operation);
+    for(const [key,label] of Object.entries({name:'Name',player:'PLAYER',url:'URL',minutes:'Refresh (minutes)',hosts:'Additional hosts',address:'IPv4 address',window:'Window fingerprint',fingerprint:'PLAYER fingerprint'})){
+     if(Object.hasOwn(value,key))lines.push(label+' · '+(key==='player'?'fluxo-':'')+(value[key]||'—'));
+    }
+    if(value.address)lines.push('Device fingerprint · '+value.instance);
     if(value.port)lines.push('USB port · '+value.port,'USB model · '+value.model,'Attachment fingerprint · '+value.instance);
     continue;
    }
@@ -112,6 +116,7 @@ export async function review(actor,ref,tag,onCancelled){
   el('decisionBody').textContent=publishing
    ? order.action==='publish'?'This updates all assigned screens on this SERVER. Check the version and SERVER in Signage → Devices.':'Send this version to the SERVER without switching playback.'
    : revoke?'Stop CMS remote control for this SERVER and all its PLAYERS, including extended access. Publishing and playback continue. Re-enable in SERVER Config with the SERVER password.'
+   : maintenance&&!order.parameters.port?'Check the SERVER, the operation and its destination. This changes the device immediately. Cancel if you did not request it.'
    : maintenance?'Compare the device ID, USB port and model. This changes access for the attached input device until it is unplugged.'
    : managing&&target.playerName?'Compare the PLAYER name and device ID with the list in SERVER Config → PLAYERS. This adds the PLAYER to Signage.'
    : managing?'Compare the device details with Signage → Devices. Cancel if you did not request this change.'
