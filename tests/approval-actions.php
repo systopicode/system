@@ -85,6 +85,7 @@ namespace {
         file_put_contents($config,json_encode($settings));
         \Systopic\System\Auth\LocalApprovals::boot($root);
         check('first browser still pending',Approval::required() && str_contains((string)Approval::link(),'/setup/'));
+        check('profile navigation never includes setup ticket', Approval::reviewUrl()==='https://example.test/admin/user/security/#approvals');
         foreach (['signage.manage'=>['change'=>'createPairingLink'],'signage.command'=>['action'=>'reload'],'pages.publish'=>['page'=>12]] as $action=>$target) {
             check('no setup blocks '.$action,!Approval::confirmed($action,$target) && str_contains(message::$last,'Set up approvals'));
         }

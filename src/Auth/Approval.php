@@ -23,6 +23,15 @@ final class Approval
         return rtrim($origin,'/').'/#'.$identity->id;
     }
 
+    /** Local approvals are reviewed in the CMS profile. Never put a setup ticket in a navigation link. */
+    public static function reviewUrl(): ?string
+    {
+        $link = self::link();
+        return $link && LocalApprovals::enabled()
+            ? substr(LocalApprovals::url(), 0, -strlen('fluxo-approvals/')).'admin/user/security/#approvals'
+            : $link;
+    }
+
     public static function eligible(array $writes, array $groups, bool $admin): bool
     {
         return $groups ? (bool) array_intersect($writes,$groups) : $admin;
@@ -101,7 +110,7 @@ final class Approval
                 $_SESSION['fluxoApprovals'][$hash] = ['expires'=>$now+120,'body'=>$body];
             }
             // Keep the original form open. A pending write must never look like a successful save.
-            $url = htmlspecialchars((string) self::link(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $url = htmlspecialchars((string) self::reviewUrl(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $seconds = max(0, $_SESSION['fluxoApprovals'][$hash]['expires'] - time());
             \message::error('Not saved yet. <a target="_blank" rel="noopener noreferrer" href="'.$url.'">Open approvals</a> in a new tab. '
                 .'Check the request, approve it and repeat the same action here within '.$seconds.' seconds.');

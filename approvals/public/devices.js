@@ -1,17 +1,17 @@
-'use strict';
-const embedded=new URLSearchParams(location.search).get('profile')==='1';
-if(window!==top || embedded){
- if(!embedded || window===top || parent!==top || parent.location.origin!==location.origin ||
-    !parent.location.pathname.startsWith(location.pathname.replace(/fluxo-approvals\/$/,'admin/')) ||
-    !window.frameElement?.hasAttribute('data-login-offer'))throw Error('Open approvals from Security in your CMS profile.');
- document.documentElement.classList.add('embedded');
-}
-const loginOffer=embedded?window.frameElement.dataset.loginOffer:'';
-const $=id=>document.getElementById(id);
-const [account,subject,email]=location.hash.slice(1).split('/');
+const endpoint = new URL('.', import.meta.url);
+if (location.origin === endpoint.origin && location.pathname === endpoint.pathname) mount(document);
+
+export function mount(root) {
+if (window !== top) throw Error('Open approvals in your own browser window.');
+const profile = root !== document;
+const loginOffer = profile ? root.dataset.loginOffer : '';
+const $ = id => root.querySelector('#' + (profile ? 'approval-' : '') + id);
+const [account,setup,token] = (profile ? root.dataset.account : location.hash.slice(1)).split('/');
 const actor=Number(account);
-let ticket=subject==='setup' && /^\d+\.[0-9a-f]{64}$/.test(email||'')?email:null;
-if(subject)history.replaceState(null,'','#'+account);
+let ticket=setup==='setup' && /^\d+\.[0-9a-f]{64}$/.test(token||'') ? token : null;
+const [,subject,email] = location.hash.slice(1).split('/');
+if(subject)history.replaceState(null,'',profile?'#approvals':'#'+account);
+let disposed=false;
 const encode=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
 let local,db,busy=false,timer,until,deadline,referenceTimer;
@@ -51,7 +51,8 @@ function decide(title,explanation,info,verify,fn){
 function wait(req){return new Promise((ok,fail)=>{req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error)})}
 function store(){return db.transaction('devices','readwrite').objectStore('devices')}
 async function post(data){
- const r=await fetch('./',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,device:local?.id||'',...data})});
+ const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor,device:local?.id||'',...data})});
+ if(disposed)throw Error("Approval view closed.");
  if(!r.ok&&ticket)throw Error('Activation unavailable. Check your file and reopen Security for a fresh link.');
  if(!r.ok){
   if(data.step==='list')throw Error('Access ended. Open approvals again or ask a trusted person to check this browser.');
@@ -95,14 +96,11 @@ async function confirmAction(op,ref=''){
  if(enrolling){
   if(value.publicKey){
    ticket=null;$('activation').value='';
-   if(embedded){
-    const panel=window.frameElement.closest('dialog');
-    panel.dataset.url=location.origin+location.pathname+'?profile=1#'+account;
-    panel.previousElementSibling.textContent='Manage approvals';
-    panel.setAttribute('aria-label','Manage approvals');
-    panel.closest('section').querySelector('main p').textContent='Review sensitive actions and manage approved browsers.';
-   }
-   notice('First browser approved. Save the public project key for device setup. '+value.publicKey,true);
+   if(profile)root.dataset.account=account;
+   $('projectKey').value=value.publicKey;
+   $('projectKey').onclick=()=>$('projectKey').select();
+   $('key').hidden=false;
+   notice('First browser approved. Save the public project key for device setup.',true);
   }
   local={key,id:value.id,label:ref,pending:value.publicKey?0:Date.now()+300000};
   await wait(store().put(local,actor));show();
@@ -137,6 +135,7 @@ function show(){
 }
 function row(area,text,actions,title='',details='',remaining=''){
  const box=document.createElement('article'),label=document.createElement('pre');
+ if(profile)label.className='backupLog';
  if(title){
   const heading=document.createElement('strong');
   heading.textContent=title;box.append(heading);
@@ -146,14 +145,15 @@ function row(area,text,actions,title='',details='',remaining=''){
  label.textContent=text;box.append(label);
  if(details){
   const more=document.createElement('details'),summary=document.createElement('summary'),raw=document.createElement('pre');
+  raw.className='backupLog';
   summary.textContent='Request details';raw.textContent=details;more.append(summary,raw);
   more.dataset.id=actions[0][2];more.open=expanded.has(more.dataset.id);
   more.ontoggle=()=>{if(more.isConnected){if(more.open)expanded.add(more.dataset.id);else expanded.delete(more.dataset.id)}};
   box.append(more);
  }
  for(const [title,op,id] of actions){
-  const button=document.createElement('button');button.textContent=title;
-  if(['revoke','deny','withdraw'].includes(op))button.className='secondary';
+  const button=document.createElement('button');button.type='button';button.textContent=title;
+  button.className=['revoke','deny','withdraw'].includes(op)?'button secondary':'button submit';
   button.dataset.key=op+'-'+id;
   button.onclick=()=>{
    if(op==='accept'||op==='approve'){
@@ -193,7 +193,7 @@ function management(people,delegable){
    }
    group.append(label);
   }
-  if(subject&&subject!=='setup'){
+  if(subject&&/^[1-9][0-9]*$/.test(subject)&&email){
    $('subject').value=subject;$('email').value=decodeURIComponent(email||'');
    $('invitePanel').open=true;
   }
@@ -224,13 +224,13 @@ function management(people,delegable){
  }
 }
 function showRemaining(){
- for(const time of document.querySelectorAll('#requests small[data-expires]')){
+ for(const time of $('requests').querySelectorAll('small[data-expires]')){
   const left=Number(time.dataset.expires)-Math.floor(Date.now()/1000);
   time.textContent=left>0?left+' s remaining':'Expired. Request this action again in the CMS.';
   if(left<=0)for(const button of time.parentElement.querySelectorAll('button'))button.disabled=true;
  }
 }
-setInterval(showRemaining,1000);
+const clock=setInterval(showRemaining,1000);
 async function refresh(){
  if($('session').hidden)return;
  if(Date.now()>=until){show();notice('Session ended. Open approvals again.');return}
@@ -273,11 +273,11 @@ async function refresh(){
       JSON.stringify(task,null,2),r.expires);
  }
  showRemaining();
- if(focused)Array.from(document.querySelectorAll('button[data-key]')).find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
+ if(focused)Array.from(root.querySelectorAll('button[data-key]')).find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
  clearTimeout(timer);timer=setTimeout(()=>run('refresh'),4000);
 }
 async function run(op,ref){
- if(busy)return;
+ if(disposed||busy)return;
  if(op==='refresh'&&$('decision').open){timer=setTimeout(()=>run('refresh'),1000);return}
  busy=true;clearTimeout(timer);
  if(op!=='refresh')notice();
@@ -299,6 +299,7 @@ async function run(op,ref){
   await refresh();
  }
  catch(e){
+  if(disposed)return;
   if(op==='refresh'||op==='open')show();
   else if(!$('session').hidden)timer=setTimeout(()=>run('refresh'),4000);
   report(e.name==='NotAllowedError'?'Passkey cancelled or timed out. Try again when ready.':e.message);
@@ -325,12 +326,18 @@ async function run(op,ref){
   $('separate').onchange();
  }
  $('account').textContent='Account '+actor+' · '+location.hostname;
- const req=indexedDB.open('fluxo-approvals:'+location.pathname,1);
+ const req=indexedDB.open('fluxo-approvals:'+endpoint.pathname,1);
  req.onupgradeneeded=()=>req.result.createObjectStore('devices');
- db=await wait(req);local=await wait(store().get(actor));show();
+ db=await wait(req);
+ if(disposed){db.close();return}
+ local=ticket ? null : await wait(store().get(actor));
+ if(disposed)return;
+ show();
+ $('chooseFile').onclick=()=>$('activation').click();
+ $('activation').onchange=()=>$('filename').textContent=$('activation').files[0]?.name||'';
  $('register').onclick=()=>{
   const name=$('label').value.trim();
-  if(ticket&&!$('activation').files.length){report('Choose your activate.fluxo file first.');$('activation').focus();return}
+  if(ticket&&!$('activation').files.length){report('Choose your activate.fluxo file first.');$('chooseFile').focus();return}
   if(!/^[\p{L}\p{N} ._-]{1,48}$/u.test(name)){report('Name this browser using letters, numbers, spaces, dots, underscores or hyphens.');$('label').focus();return}
   run('enroll',name);
  };
@@ -338,13 +345,22 @@ async function run(op,ref){
   show();notice('Approvals locked.',true);
   try{await post({step:'lock'})}catch{report('View hidden. Close this window. The server session will expire in five minutes.')}
  };
- window.addEventListener('pagehide',()=>{
-  if(!$('session').hidden){
-   show();
-   if(embedded)fetch('./',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({actor,device:local.id,step:'lock'}),keepalive:true}).catch(()=>{});
-  }
- });
  $('unlock').onclick=()=>run('open');
  $('retry').onclick=async()=>{if(local.pending&&local.pending<Date.now()){await wait(store().delete(actor));local=null;show()}};
 })().catch(()=>report('Allow storage in a regular browser window, then reopen Security.'));
+
+function hide(){
+ if(!$('session').hidden){
+  show();
+  if(profile)fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({actor,device:local.id,step:'lock'}),keepalive:true}).catch(()=>{});
+ }
+}
+window.addEventListener('pagehide',hide);
+return ()=>{
+ disposed=true;
+ window.removeEventListener('pagehide',hide);
+ hide();clearInterval(clock);clearInterval(referenceTimer);clearTimeout(timer);clearTimeout(deadline);
+ db?.close();
+};
+}

@@ -5,7 +5,6 @@ include dirname(__DIR__) . '/context.inc.php';
 <div class="profileGrid" data-account-area="security">
     <?php if ($me && ($approval = \Systopic\System\Auth\Approval::link())) { ?>
     <?php
-    $first = \Systopic\System\Auth\LocalApprovals::setup() !== null;
     $localApproval = \Systopic\System\Auth\LocalApprovals::enabled();
     $offer = '';
     if ($localApproval && \Systopic\System\Auth\Passkeys::available()) {

@@ -6,14 +6,12 @@ use Systopic\System\Auth\LocalApprovals;
 use lbuchs\WebAuthn\WebAuthn;
 
 umask(0077);
-$profile=isset($localDirectory) && $_SERVER['REQUEST_METHOD']==='GET' && ($_GET['profile']??null)==='1';
-$ancestors=$profile ? "'self'" : "'none'";
-header("Content-Security-Policy: default-src 'self'; frame-ancestors $ancestors; base-uri 'none'; form-action 'none'; object-src 'none'");
+header("Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('Cross-Origin-Opener-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: '.($profile?'SAMEORIGIN':'DENY'));
+header('X-Frame-Options: DENY');
 header('Cross-Origin-Resource-Policy: same-origin');
 $origin = $localOrigin ?? getenv('FLUXO_AUTHORITY_ORIGIN');
 $dir = $localDirectory ?? getenv('FLUXO_AUTHORITY_DIR');
@@ -23,7 +21,16 @@ if (!$origin || !$dir || (!isset($installation) && !is_dir($dir)) || !preg_match
     exit;
 }
 if ($_SERVER['REQUEST_METHOD']==='GET') {
-    readfile(dirname(__DIR__).'/page.html');
+    ?>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approvals · fluxo</title>
+<link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
+<header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
+<main><h1>Approvals</h1>
+<?php readfile(dirname(__DIR__).'/page.html'); ?>
+</main><script type="module" src="./devices.js"></script></html>
+    <?php
     exit;
 }
 header('Content-Type: application/json');

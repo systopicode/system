@@ -1,40 +1,47 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Approvals · fluxo</title>
-<link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
-<header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
-<main><h1>Approvals</h1>
-<div class="bar"><p id="account"></p><button class="secondary" hidden id="lock">Lock</button></div>
-<p id="note" role="status" hidden></p>
-<section id="launch" hidden><h2>Start in your CMS</h2><p>Sign in, open your profile and select <strong>Sign-in &amp; Security → Manage approvals</strong>. For the first browser choose <strong>Set up approvals</strong>.</p></section>
+<div class="cmsBoxActions is-start"><p class="tagsHint" id="account"></p><button class="button secondary" type="button" hidden id="lock">Lock</button></div>
+<p class="cmsHint" id="note" role="status" hidden></p>
+<div id="key" hidden><label class="field"><span>Public project key</span><input type="text" id="projectKey" readonly></label></div>
+<section id="launch" hidden><h2>Start in your CMS</h2><p>Open your profile and select <strong>Sign-in &amp; Security → Trusted people and devices</strong>.</p></section>
 <section id="new" hidden>
-<h2 id="registrationTitle">Register this browser</h2>
-<div hidden id="setup"><p>Use your private <strong>activate.fluxo</strong> file once to set up the first browser. Keep it private.</p><label>Activation file<input type="file" id="activation" accept=".fluxo"></label></div>
+<div class="fieldGrid is-stack">
+<h3 id="registrationTitle">Register this browser</h3>
+<div hidden id="setup">
+<p>Choose <strong>activate.fluxo</strong> from the installation folder. Only the first browser needs this file. Keep it private.</p>
+<div class="cmsBoxActions is-start">
+<button type="button" class="button secondary" id="chooseFile">Choose activation file</button>
+<input type="file" id="activation" accept=".fluxo" aria-label="Activation file" hidden>
+<span id="filename" class="tagsHint" role="status"></span>
+</div></div>
 <p id="registrationHelp">Create a passkey, then ask a trusted person to verify this browser. You can also use a browser you already approved.</p>
-<label>Browser name<input id="label" required maxlength="48" placeholder="Safari on my MacBook" autocomplete="off"></label>
-<p id="nextStep">When prompted, create a passkey for approvals with your fingerprint, face or device unlock.</p>
-<label hidden id="choice"><input type="checkbox" id="separate">Create a separate passkey instead</label>
-<button id="register">Register device</button></section>
-<section id="access" hidden>
-<h2 id="name"></h2>
+<label class="field"><span>Browser name</span><input type="text" id="label" required maxlength="48" placeholder="Safari on my MacBook" autocomplete="off"></label>
+<p class="tagsHint" id="nextStep">When prompted, create a passkey with your fingerprint, face or device unlock.</p>
+<label hidden id="choice"><input type="checkbox" id="separate"> Create a separate passkey instead</label>
+<div class="cmsBoxActions is-end"><button class="button submit" type="button" id="register">Register device</button></div>
+</div></section>
+<section id="access" hidden><div class="fieldGrid is-stack">
+<h3 id="name"></h3>
 <p id="reference"></p><p id="countdown" hidden></p>
-<button id="unlock">Open approvals</button>
-<button id="retry" class="secondary" hidden>Start over</button></section>
-<dialog id="decision" aria-labelledby="decisionTitle"><form method="dialog">
-<h2 id="decisionTitle"></h2><p id="decisionBody"></p><pre id="decisionInfo"></pre>
-<label id="compare">Last 8 characters<input id="suffix" maxlength="8" required pattern="[A-Fa-f0-9]{8}" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
-<div class="buttons"><button id="proceed" value="ok">Verify with passkey</button><button class="secondary" id="cancel" type="button">Cancel</button></div>
-</form></dialog>
+<div class="cmsBoxActions is-start"><button type="button" class="button submit" id="unlock">Open approvals</button>
+<button type="button" id="retry" class="button secondary" hidden>Start over</button></div></div></section>
+<dialog class="cms cmslightbox" data-size="2" id="decision" aria-labelledby="decisionTitle"><section class="widget">
+<header><h1 id="decisionTitle"></h1></header>
+<main><form id="decisionForm" method="dialog">
+<p id="decisionBody"></p><pre id="decisionInfo" class="backupLog"></pre>
+<div id="compare"><label class="field"><span>Last 8 characters</span><input type="text" id="suffix" maxlength="8" required pattern="[A-Fa-f0-9]{8}" spellcheck="false" autocapitalize="off" autocomplete="off"></label></div>
+</form></main>
+<footer class="buttons"><button class="button secondary" id="cancel" type="button">Cancel</button>
+<button class="button submit" id="proceed" form="decisionForm" value="ok">Verify with passkey</button></footer>
+</section></dialog>
 <div id="session" hidden>
-<section><h2>Pending actions</h2><p>Check the destination before approving. Decline requests you did not start. For CMS changes, return to the original tab and repeat the action before time runs out.</p><div id="requests"></div></section>
+<div class="fieldGrid is-stack"><section><h2>Pending actions</h2><p>Check the destination before approving. Decline requests you did not start. For CMS changes, return to the original tab and repeat the action before time runs out.</p><div id="requests"></div></section>
 <section id="management" hidden>
 <h2>Trusted people</h2>
 <p>Invite someone you know. Verify their browser ID with them directly. Invitations expire after 24 hours.</p>
 <details id="invitePanel"><summary>Invite a person</summary>
-<label>CMS account ID<input id="subject" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
-<label>Email<input id="email" type="email" maxlength="254" required></label>
+<label class="field"><span>CMS account ID</span><input type="text" id="subject" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+<label class="field"><span>Email</span><input id="email" type="email" maxlength="254" required></label>
 <fieldset id="permissions"><legend>Permissions</legend></fieldset>
-<p id="inviteHint">Select only the permissions this person needs. Managing trusted people also allows invitations.</p><p id="inviteError" role="alert" hidden></p><button id="invite">Create invitation</button></details>
+<p id="inviteHint">Select only the permissions this person needs. Managing trusted people also allows invitations.</p><p id="inviteError" role="alert" hidden></p><button type="button" class="button submit" id="invite">Create invitation</button></details>
 <div id="people"></div></section>
-<section><h2>Browsers</h2><p>Remove access for browsers you no longer use.</p><div id="devices"></div></section>
-</div></main><script src="./devices.js"></script></html>
+<section><h2>Browsers</h2><p>Remove access for browsers you no longer use.</p><div id="devices"></div></section></div>
+</div>

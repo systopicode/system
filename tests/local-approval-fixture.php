@@ -31,7 +31,6 @@ try {
             $key->credentialId=(object)['value'=>$data['login']['id']];
             $key->publicKey=(object)['value'=>$data['login']['pem']];
             $offer=LocalApprovals::loginOffer(5,[$key]);
-            $first=LocalApprovals::setup()!==null;
             $localApproval=true;
             $e=static fn($value)=>htmlspecialchars($value,ENT_QUOTES);
             ob_start();

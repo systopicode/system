@@ -50,7 +50,9 @@ let log='';server.stderr.on('data',v=>log+=v);
   if(firstLink && process.argv.includes('--profile')){
    const url=origin+'/project/admin/user/security/';
    let html='';
-   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:16px sans-serif;background:#eff3f4;color:#172125}button{padding:.75rem;border-radius:.35rem;background:#fcb60c;border:none;font-weight:bold}dialog::backdrop{background:#0008}</style>'+html}));
+   const style=fs.readdirSync('public/css').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('public/css/'+f,'utf8')).concat(fs.readFileSync('panels/admin/user/profile.css','utf8')).join('\n').replace(/url\([^)]*\)/g,'none');
+   const loader=fs.readFileSync('public/js/gui/approvals.js','utf8');
+   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'}));
    await p.goto(url);
    const login=await p.evaluate(async()=>{
     const k=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Fluxo'},user:{id:new Uint8Array([5]),name:'test',displayName:'Test'},pubKeyCredParams:[{alg:-7,type:'public-key'}],authenticatorSelection:{userVerification:'required',residentKey:'required'}}});
@@ -60,36 +62,51 @@ let log='';server.stderr.on('data',v=>log+=v);
    const profile=async()=>{
     html=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify({profile:true,login}),encoding:'utf8'})).html;
     await p.reload();
-    await p.locator('footer>button').click();
    };
    await profile();
-   const frame=p.frameLocator('iframe');
-   await frame.locator('#choice').waitFor();
+   assert.equal(await p.locator('iframe').count(),0);
+   await p.locator('#approval-choice').waitFor();
    for(const width of [390,820,1366]){
     await p.setViewportSize({width,height:900});
-    await frame.locator('#separate').check();
-    await frame.locator('#separate').uncheck();
-    await frame.locator('body').evaluate(()=>document.fonts.ready);
-    assert(await frame.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+    await p.locator('#approval-separate').check();
+    await p.locator('#approval-separate').uncheck();
+    await p.locator('body').evaluate(()=>document.fonts.ready);
+    assert(await p.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.screenshot({path:root+'/profile'+width+'.png'});
    }
-   await frame.locator('#label').fill('Safari on my MacBook');
-   await frame.locator('#activation').setInputFiles(root+'/office/activate.fluxo');
-   await frame.locator('#register').click();
-   await frame.locator('#reference').waitFor();
-   assert((await frame.locator('#note').innerText()).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
+   await p.locator('#approval-label').fill('Safari on my MacBook');
+   const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.click('#approval-chooseFile')]);
+   await chooser.setFiles(root+'/office/activate.fluxo');
+   assert.equal(await p.locator('#approval-filename').innerText(),'activate.fluxo');
+   await p.locator('#approval-register').click();
+   await p.locator('#approval-reference').waitFor();
+   assert((await p.locator('#approval-projectKey').inputValue()).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
    const credentials=async()=>(await c.send('WebAuthn.getCredentials',{authenticatorId})).credentials;
    assert.equal((await credentials()).length,1);
-   await p.getByText('Close',{exact:true}).click();
-   assert.equal(await p.locator('footer>button').innerText(),'Manage approvals');
+   assert(await p.locator('#approval-unlock').isVisible());
    login.pem=login.pem.replace('MFk','AAk');
    await profile();
-   await frame.locator('#unlock').click();
-   await frame.locator('#devices article').first().waitFor();
+   await p.locator('#approval-unlock').click();
+   await p.locator('#approval-devices article').first().waitFor();
    assert.equal((await credentials()).length,1);
    await p.screenshot({path:root+'/profile-open.png'});
-   await frame.locator('#lock').click();
-   await frame.locator('#access').waitFor();
+   await p.click('#approval-invitePanel summary');
+   await p.fill('#approval-subject','7');await p.fill('#approval-email','editor@example.invalid');
+   await p.getByText('Signage',{exact:true}).click();
+   await p.check('#approval-permissions input[value=reload]');
+   await p.click('#approval-invite');
+   for(const width of [1366,820,390]){
+    await p.setViewportSize({width,height:900});
+    await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+    await p.getByText('Cancel invitation',{exact:true}).first().click();
+    await p.locator('dialog.cmslightbox[open]').waitFor();
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.screenshot({path:root+'/decision'+width+'.png'});
+    await p.click('#approval-cancel');
+   }
+   await p.locator('#approval-lock').click();
+   await p.locator('#approval-access').waitFor();
    assert.deepEqual(errors,[]);
    assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
    console.log('PASS profile, one existing passkey, approved key retained after login record changed');
@@ -97,13 +114,13 @@ let log='';server.stderr.on('data',v=>log+=v);
   }
   await p.goto(firstLink||origin+base+'#'+account);
   if(firstLink){
-   await p.locator('#activation').waitFor();
+   await p.locator('#chooseFile').waitFor();
    for(const width of [390,820,1366]){
     await p.setViewportSize({width,height:900});
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.evaluate(()=>document.fonts.ready);
     await p.waitForTimeout(200);
-    assert.equal(await p.locator('header').count(),1);
+    assert.equal(await p.locator('body > header').count(),1);
     await p.screenshot({path:root+'/activation'+width+'.png'});
    }
    await p.fill('#label','Test registration');
@@ -125,7 +142,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  if(setup){
   assert(fs.existsSync(root+'/config/approvals.required'));
   assert(!fs.existsSync(root+'/config/approvals.setup.json'));
-  assert((await a.innerText('#note')).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
+  assert((await a.inputValue('#projectKey')).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
  }else cli('first','5',await id(a));
  await a.click('#unlock');await a.locator('#devices article').waitFor();
  let payload;
@@ -181,7 +198,7 @@ let log='';server.stderr.on('data',v=>log+=v);
   assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await a.setViewportSize({width,height:Math.max(900,await a.evaluate(()=>document.documentElement.scrollHeight))});
   await a.waitForTimeout(180);
-  assert.equal(await a.locator('header').count(),1);
+  assert.equal(await a.locator('body > header').count(),1);
   await a.screenshot({path:root+'/people'+width+'.png'});
  }
  assert(!await a.evaluate(ref=>document.body.innerHTML.includes(ref),ref));
@@ -223,10 +240,11 @@ let log='';server.stderr.on('data',v=>log+=v);
  const locked=a.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().step==='lock');
  await a.click('#lock');
  assert((await locked).ok());
- assert.equal(await a.evaluate(async()=>{
-  try{await post({step:'begin',op:'invite',ref:''});return false}
-  catch(e){return e.message.includes('Could not confirm')}
- }),true);
+ const device=(await locked).request().postDataJSON().device;
+ assert.equal(await a.evaluate(async device=>(await fetch(location.pathname,{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({actor:5,device,step:'begin',op:'invite',ref:''})
+ })).status,device),403);
  await a.locator('#access').waitFor();
  assert.equal(await a.locator('#people article').count(),0);
  await a.clock.install();
