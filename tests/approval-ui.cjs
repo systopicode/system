@@ -311,7 +311,7 @@ let log='';server.stderr.on('data',v=>log+=v);
     await p.evaluate(request=>{window.fluxoReview(request.replace('.queued','.retry'))},sample.request);
     const dialog=p.locator('#inline-decision[open]');
     await dialog.waitFor();
-    assert.match(await dialog.innerText(),/Server Config/);
+    assert.match(await dialog.innerText(),/SERVER Config/);
     assert.match(await dialog.innerText(),/fluxo-1002/);
     assert(!/revision|aaaaaaa|addManagedPlayer/.test(await dialog.innerText()));
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));

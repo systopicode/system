@@ -5,7 +5,7 @@ use Systopic\System\Http\Assets;
 $e = static fn(mixed $s): string => htmlspecialchars((string) $s, ENT_QUOTES);
 $mode = \http::$assetsMode;
 $hint = match ($mode) {
-	'source' => 'The web server reads the original folders. Copies in public/assets/ are not used.',
+	'source' => 'The web SERVER reads the original folders. Copies in public/assets/ are not used.',
 	'serve' => 'Each request reads the original through asset.php. Copies are not used.',
 	'publish' => 'The browser reads copies in public/assets/. They are made on first use and replaced when the original is newer.',
 	default => 'How scripts, styles and fonts reach the browser.',

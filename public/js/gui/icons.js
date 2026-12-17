@@ -11,7 +11,7 @@
             if (keys.has(name)) key = name;
         });
         if (!key) {
-            if (!warned.has(value)) { warned.add(value); console.warn('Fluxo: unknown icon key; use a registered key from Ui/icon-map.json'); }
+            if (!warned.has(value)) { warned.add(value); console.warn('fluxo: unknown icon key; use a registered key from Ui/icon-map.json'); }
             key = 'circle-question';
         }
         return 'cmsIcon cmsIcon-' + key + (duotone && duotoneKeys.has(key) ? ' cmsIcon-duotone' : '');
@@ -41,7 +41,7 @@
             if (!el.classList.contains('cmsIcon')) return;
             if (!el.hasAttribute('aria-label') && !el.hasAttribute('role') && !el.matches('[data-on_click],[tabindex]')) el.setAttribute('aria-hidden', 'true');
             const key = [...el.classList].find(t => t.startsWith('cmsIcon-') && keys.has(t.slice(8)));
-            if (!key && !warned.has(el.className)) { warned.add(el.className); console.warn('Fluxo: unregistered dynamic icon key'); }
+            if (!key && !warned.has(el.className)) { warned.add(el.className); console.warn('fluxo: unregistered dynamic icon key'); }
         });
     }
     function start() {

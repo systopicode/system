@@ -64,7 +64,7 @@ switch ($argv[1] ?? '') {
                 'approved'=>'Your browser was approved.',
                 'revoked'=>'Your access or invitation was withdrawn.',
             };
-            return mail($email,'Fluxo - Trusted people',"$origin\n$text\nIf unexpected, contact the Fluxo team.");
+            return mail($email,'fluxo - Trusted people',"$origin\n$text\nIf unexpected, contact the fluxo team.");
         });
         break;
     case 'audit':

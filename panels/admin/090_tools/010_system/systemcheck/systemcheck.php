@@ -52,7 +52,7 @@ $time = (int) ini_get('max_execution_time');
 $cards['PHP'][] = $row($time === 0 || $time >= 60 ? 'ok' : 'warn', 'Script time ' . ($time === 0 ? 'unlimited' : $time . ' sec') . ($time !== 0 && $time < 60 ? '. At least 60 sec.' : ''));
 $memory = $bytes((string) ini_get('memory_limit'));
 $cards['PHP'][] = $row($memory === 0 || $memory >= 256 * 1024 * 1024 ? 'ok' : 'warn', 'Memory ' . ($memory === 0 ? 'unlimited' : $format($memory)) . ($memory !== 0 && $memory < 256 * 1024 * 1024 ? '. At least 256 MB.' : ''));
-$cards['PHP'][] = $row(ini_get('display_errors') ? 'warn' : 'ok', ini_get('display_errors') ? 'Display errors is on. Turn it off on a live server.' : 'Display errors is off.');
+$cards['PHP'][] = $row(ini_get('display_errors') ? 'warn' : 'ok', ini_get('display_errors') ? 'Display errors is on. Turn it off on a live SERVER.' : 'Display errors is off.');
 $log = trim((string) ini_get('error_log'));
 $cards['PHP'][] = $row(ini_get('log_errors') ? 'ok' : 'warn', ini_get('log_errors') ? 'Error log is on' . ($log !== '' ? " ($log)" : '') . '.' : 'Error log is off.');
 
@@ -103,7 +103,7 @@ foreach (['ffmpeg' => 'video frames', 'ffprobe' => 'video info', 'identify' => '
 }
 
 $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES);
-echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>fluxo server check</title>';
+echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FLUXO SERVER check</title>';
 echo '<style>
 html{font-size:17.5px}
 body{margin:0;background:#f0f3f4;color:#161c1f;font:1rem/1.45 system-ui,sans-serif}
@@ -122,7 +122,7 @@ li.ok{background:color-mix(in srgb,#7cb249 18%,#fff)}
 li.warn{background:color-mix(in srgb,#fcb60c 32%,#fff)}
 li.bad{background:color-mix(in srgb,#c44536 14%,#fff)}
 </style></head><body>';
-echo '<main><h1>Server check</h1><p class="lead">Nothing was installed. This only asks whether fluxo can run here. Database, mail and folders are checked after the project is in place. Delete this file when you are done.</p><div class="grid">';
+echo '<main><h1>SERVER check</h1><p class="lead">Nothing was installed. This only asks whether fluxo can run here. Database, mail and folders are checked after the project is in place. Delete this file when you are done.</p><div class="grid">';
 foreach ($cards as $title => $rows) {
 	echo '<section><h2>' . $e($title) . '</h2><ul>';
 	foreach ($rows as $item) {

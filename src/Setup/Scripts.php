@@ -118,7 +118,7 @@ final class Scripts
         $h = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
         if (!$script['setup']) {
             return '<fieldset style="opacity:.55"><legend>' . $h($name) . '</legend><p class="hint">' . $h($script['about'])
-                . '</p><p class="hint">Not marked <code>@setup</code>: it does not say that it checks before it changes something. Run it on the server itself.</p></fieldset>';
+                . '</p><p class="hint">Not marked <code>@setup</code>: it does not say that it checks before it changes something. Run it on the SERVER itself.</p></fieldset>';
         }
         $runs = '';
         foreach ($script['runs'] as $run) {
@@ -194,7 +194,7 @@ final class Scripts
             return [-1, 'No PHP for the command line next to ' . PHP_BINARY . ' (PHP_BINDIR ' . PHP_BINDIR . ').'];
         }
         if (!self::canStart()) {
-            return [-1, 'proc_open is disabled on this server: run it there by hand, ' . $php . ' ' . $file];
+            return [-1, 'proc_open is disabled on this SERVER: run it there by hand, ' . $php . ' ' . $file];
         }
         $env = getenv();
         $env[ScriptRun::ENV_SERVER] = (string) json_encode($this->request(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

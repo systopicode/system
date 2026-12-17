@@ -275,7 +275,7 @@
 				}
 				// Refused: the server says why ({error}) - or at least how.
 				return response.json().catch(() => null).then(body => {
-					reason = (body && body.error) || 'The server refused it (HTTP ' + response.status + ').';
+					reason = (body && body.error) || 'The SERVER refused it (HTTP ' + response.status + ').';
 					return null;
 				});
 			})

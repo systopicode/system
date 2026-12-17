@@ -8,7 +8,7 @@ $card = static function (string $title, array $rows): void {
         'Mail & login' => ['Review the active environment and use Send test email to verify SMTP acceptance.', $root . 'admin/settings/config/?package=system', 'Mail & login settings'],
         'Optional media tools', 'Functions', 'Extensions' => ['Review PHP extensions, disabled functions and project-local binaries with your host. Optional tools can be installed under var/bin/.', $root . 'admin/settings/mediasettings/', 'Media settings'],
         'Background tasks (optional CLI)' => ['Open cleanup for execution status, a manual run and optional scheduling instructions.', $root . 'admin/tools/cleanup/automatic/', 'Cleanup'],
-        'Server' => ['Live-update configuration belongs to this installation; review the environment connection and allowed addresses.', $root . 'admin/settings/config/?package=relay', 'Relay configuration'],
+        'SERVER' => ['Live-update configuration belongs to this installation; review the environment connection and allowed addresses.', $root . 'admin/settings/config/?package=relay', 'Relay configuration'],
         default => null,
     };
 
@@ -37,7 +37,7 @@ $php = [
 ];
 ?>
 <h1>System check</h1>
-<p class="tagsHint">What this server is running, and what the System still needs. The download is one PHP file: open it on a server before the System is installed, then delete it.</p>
+<p class="tagsHint">What this SERVER is running, and what the System still needs. The download is one PHP file: open it on a SERVER before the System is installed, then delete it.</p>
 <p><button type="button" class="button" data-action-feedback data-loading data-on_click="recheck"><i class="cmsIcon cmsIcon-arrows-rotate"></i>Recheck</button> <a class="button submit" target="_self" href="<?= htmlspecialchars($this->getHref(\http::$root) . 'download') ?>"><i class="cmsIcon cmsIcon-file-arrow-down"></i><span>Download</span></a></p>
 <div class="widgets">
 	<?php
@@ -64,6 +64,6 @@ $php = [
     ?>
     <?php $this->withView('media'); ?>
     <?php
-	$card('Server', array_values($var_server));
+	$card('SERVER', array_values($var_server));
 	?>
 </div>

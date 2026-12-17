@@ -17,12 +17,12 @@ await page.addScriptTag({content:await readFile(new URL('../../cms/public/site/e
 assert.equal(await page.locator('iframe').count(),0);
 assert.equal(requests.filter(r=>/youtube|vimeo/.test(r.url)).length,0,'no provider request before a click');
 assert.equal(requests.find(r=>r.url.includes('dicebear')).referer,undefined,'external image sends no referrer');
-await page.getByRole('button',{name:'Load YouTube player'}).click();
+await page.getByRole('button',{name:'Load YouTube PLAYER'}).click();
 await page.waitForLoadState('networkidle');
 assert.equal(await page.locator('iframe').count(),1);
 assert.ok(requests.some(r=>r.url.startsWith('https://www.youtube-nocookie.com/embed/')));
 assert.equal(requests.filter(r=>r.url.includes('vimeo')).length,0,'loading YouTube does not activate Vimeo');
-await page.getByRole('button',{name:'Load Vimeo player'}).click();
+await page.getByRole('button',{name:'Load Vimeo PLAYER'}).click();
 await page.waitForLoadState('networkidle');
 assert.equal(await page.locator('iframe').count(),2);
 assert.equal(await page.evaluate(()=>localStorage.getItem('video_consent_youtube')),null,'CMS choice does not persist public consent');

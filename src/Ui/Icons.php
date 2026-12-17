@@ -22,7 +22,7 @@ final class Icons
             if (isset(self::registry()['outline'][$candidate])) $name = $candidate;
         }
         if ($name === '') {
-            error_log('Fluxo: unknown icon key (use a registered key from Ui/icon-map.json)');
+            error_log('fluxo: unknown icon key (use a registered key from Ui/icon-map.json)');
             $name = 'circle-question';
         }
         return 'cmsIcon cmsIcon-' . $name . ($duotone && isset(self::registry()['duotone'][$name]) ? ' cmsIcon-duotone' : '');

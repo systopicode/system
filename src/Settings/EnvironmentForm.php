@@ -1537,8 +1537,8 @@ final class EnvironmentForm
     {
         return match ($key) {
             'pass' => 'Password',
-            'serverName' => 'Server name',
-            'serverIp' => 'Server IP',
+            'serverName' => 'SERVER name',
+            'serverIp' => 'SERVER IP',
             'rootDir' => 'Project folder',
             default => ucfirst($key),
         };

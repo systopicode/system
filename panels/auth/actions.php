@@ -139,7 +139,7 @@ switch ($this->action) {
 		if ($user === null) {
 			$this->refuse(match (SignInCodes::$error) {
 				SignInCodes::BLOCKED => 'Too many attempts. Please try again in 15 minutes.',
-				SignInCodes::UNAVAILABLE => 'Codes are not set up on this server.',
+				SignInCodes::UNAVAILABLE => 'Codes are not set up on this SERVER.',
 				default => 'That code is wrong or has expired.',
 			});
 			break;

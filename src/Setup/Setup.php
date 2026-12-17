@@ -756,7 +756,7 @@ final class Setup
                 <label><span>host</span><input name="host" value="{$this->h($host)}"></label>
                 <label><span>user</span><input name="user" value="{$this->h($user)}" autocomplete="off"></label>
                 <label><span>password</span><input name="pass" type="password" value="{$this->h($pass)}" autocomplete="new-password"></label>
-                <label><span>database — empty: list the databases of this server</span>
+                <label><span>database — empty: list the databases of this SERVER</span>
                     <input name="name" value="{$this->h($name)}"></label>
                 $list
                 <label class="choice"><input type="checkbox" name="create" value="1"> create it if it does not exist</label>

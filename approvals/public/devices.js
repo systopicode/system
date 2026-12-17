@@ -104,7 +104,7 @@ export async function review(actor,ref,tag,onCancelled){
  }else{
   el('decisionBody').textContent=publishing
    ? order.action==='publish'?'This updates all assigned screens on this SERVER. Check the version and SERVER in Signage → Devices.':'Send this version to the SERVER without switching playback.'
-   : managing&&target.playerName?'Compare the PLAYER name and device ID with the list in Server Config → Players. This adds the PLAYER to Signage.'
+   : managing&&target.playerName?'Compare the PLAYER name and device ID with the list in SERVER Config → PLAYERS. This adds the PLAYER to Signage.'
    : managing?'Compare the device details with Signage → Devices. Cancel if you did not request this change.'
    :'Check the request against the change you made in the CMS. Cancel if you did not request it.';
   const technical=[];
@@ -719,7 +719,7 @@ async function run(op,ref){
  };
  $('lock').onclick=async()=>{
   show(false);notice('Approvals locked.',true);
-  try{await post({step:'lock'});checkStatus()}catch{report('View hidden. Close this window. The server session will expire in five minutes.')}
+  try{await post({step:'lock'});checkStatus()}catch{report('View hidden. Close this window. The SERVER session will expire in five minutes.')}
  };
  $('checkStatus').onclick=()=>checkStatus(true);
  $('unlock').onclick=()=>run('open');

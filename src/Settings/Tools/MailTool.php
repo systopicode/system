@@ -45,7 +45,7 @@ final class MailTool implements SettingsTool
             } catch (\RuntimeException) {
                 $recipient = 'Invalid recipient — delivery blocked';
             }
-            echo ToolView::hint('Effective delivery: <strong>' . $e($transport) . '</strong> → <strong>' . $e($recipient) . '</strong>. Local overrides apply. SMTP acceptance confirms handover to this server, not delivery to the inbox.');
+            echo ToolView::hint('Effective delivery: <strong>' . $e($transport) . '</strong> → <strong>' . $e($recipient) . '</strong>. Local overrides apply. SMTP acceptance confirms handover to this SERVER, not delivery to the inbox.');
             $actions = '<button type="button" class="button" data-action-feedback data-loading data-on_click="testMail" data-file="' . $e($view->file) . '"><i class="cmsIcon cmsIcon-paper-plane"></i>Send test email</button><a class="button" href="' . $e(\http::$root . 'admin/tools/logs/email/') . '"><i class="cmsIcon cmsIcon-envelope"></i>Email log</a>';
         }
         if (Session::isSuperuser()) {
@@ -73,7 +73,7 @@ final class MailTool implements SettingsTool
             $result['ok'] ? \message::confirm($text) : \message::error($text . ' Check the email log and mail settings.');
         } catch (\Throwable $error) {
             $detail = Failure::detail($error->getMessage(), Delivery::settings());
-            \message::error('Test mail failed. ' . Failure::hint($detail) . ' Server response: ' . htmlspecialchars($detail, ENT_QUOTES));
+            \message::error('Test mail failed. ' . Failure::hint($detail) . ' SERVER response: ' . htmlspecialchars($detail, ENT_QUOTES));
         }
         $panel->updateView('main');
     }

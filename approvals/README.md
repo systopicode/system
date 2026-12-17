@@ -14,7 +14,7 @@
 
 **Was geschützt ist.** Der Dienst prüft die Signatur der Personen, Browser und Rechte unabhängig von der CMS-Datenbank. Einträge in der CMS-Datenbank allein können keinen Browser freischalten. Die Freigabe gilt nur für die angebundenen Aktionen in einem dafür eingerichteten Projekt. Direkte Änderungen an Inhalten in der Datenbank bleiben möglich. Wer den Host samt privatem Signierschlüssel kontrolliert, kann diesen Schutz umgehen.
 
-**Wo die Freigabe läuft.** Bei lokaler Einrichtung öffnet sich die Freigabe direkt im CMS-Profil mit getrennter Sitzung. Der lokale Betrieb benötigt keinen zusätzlichen Server. Der Browser speichert seinen privaten P-256-Schlüssel per IndexedDB als nicht exportierbaren WebCrypto-Schlüssel. Das ist keine Hardwareattestierung. Ein synchronisierter Passkey allein reicht auf einem neuen Gerät nicht aus.
+**Wo die Freigabe läuft.** Bei lokaler Einrichtung öffnet sich die Freigabe direkt im CMS-Profil mit getrennter Sitzung. Der lokale Betrieb benötigt keinen zusätzlichen SERVER. Der Browser speichert seinen privaten P-256-Schlüssel per IndexedDB als nicht exportierbaren WebCrypto-Schlüssel. Das ist keine Hardwareattestierung. Ein synchronisierter Passkey allein reicht auf einem neuen Gerät nicht aus.
 
 **Vor der ersten Freigabe testen.** Solange die vorbereitete Einrichtung offen ist, funktioniert die Anmeldung. In Signage einen Kopplungslink anfordern. Die Aktion muss mit einem Hinweis auf die ausstehende Einrichtung stoppen. Es entsteht kein Link und kein vorgemerkter Auftrag. Auch nach Ablauf der Aktivierungsdatei bleiben geschützte Aktionen gesperrt. Nach der Einrichtung den Vorgang neu starten.
 
@@ -70,7 +70,7 @@ Eine aktive Installation samt `.authority.approvals/` und Pflichtmarker niemals 
 
 Alternativ aus dem Projektstamm als Dienstkonto `php vendor/systopic/system/approvals/office.php setup https://cms.example.org/public 5 admin@example.org` und nach Registrierung `php vendor/systopic/system/approvals/office.php first 5 VOLLSTÄNDIGE_BROWSER_ID` ausführen. Die beiden Einrichtungswege schließen sich aus. Änderungen der Bürorechte in rights.json nach Prüfung mit `office.php sign-rights` signieren.
 
-## Optionaler getrennter Betrieb durch Fluxo
+## Optionaler getrennter Betrieb durch fluxo
 
 - Je Projekt eine isolierte Instanz mit eigener HTTPS-Adresse, unabhängigem Systemkonto und eigener Administration betreiben. Keine gemeinsamen Schreibrechte, Sitzungen, Schlüssel, Deployment-Zugänge oder CMS-Skripte. Nur approvals/public als Webroot freigeben. Auf PHP 8.4+ mit pdo_sqlite, sodium, openssl und lbuchs/webauthn aus dem System-Paket ausführen. FLUXO_WEBAUTHN_AUTOLOAD kann auf den Composer-Autoloader der unabhängigen Installation zeigen. Request-Limits und Rate-Limits insbesondere für die Registrierung am vorgeschalteten Webserver setzen. Authorization an PHP durchreichen.
 - FLUXO_AUTHORITY_ORIGIN auf die genaue Adresse ohne abschließenden Schrägstrich setzen. FLUXO_AUTHORITY_DIR auf ein privates Verzeichnis außerhalb des Webroots mit Modus 0700 setzen. Dort rights.json als unabhängige Obergrenze pflegen. Beispiel für Benutzer 5 mit zwei Wartungsaktionen
