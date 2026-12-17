@@ -216,7 +216,15 @@ $discovery=$optionsArray(Passkeys::execute('passkeyBeginLogin',['conditional'=>t
 Passkeys::execute('passkeyFinishLogin',$assertResponse($discovery,$key->userHandle,2),true);
 check('autofill authenticates the credential owner in this project', Session::id()===(int)$user->id);
 $as(null);
-if($loginFixture=getenv('FLUXO_TEST_LOGIN_HTML')) { ob_start(); include dirname(__DIR__).'/panels/auth/login.tpl.php'; file_put_contents($loginFixture,ob_get_clean()); }
+if ($loginFixture = getenv('FLUXO_TEST_LOGIN_HTML')) {
+    // Render the shared sign-in card without relying on a mounted auth panel.
+    $authMethod = 'password';
+    $authEndpoint = '/auth/';
+    $authPasskey = Passkeys::available();
+    ob_start();
+    include dirname(__DIR__).'/src/Auth/login.card.tpl.php';
+    file_put_contents($loginFixture, ob_get_clean());
+}
 $options = $beginLogin();
 $user->isActive = false; $scope->save($user);
 rejects('inactive user cannot log in', fn() => Passkeys::execute('passkeyFinishLogin', $assertResponse($options, $key->userHandle, 2), true));

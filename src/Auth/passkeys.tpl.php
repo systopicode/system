@@ -19,7 +19,7 @@ $passkeyRow = static function ($key) use ($escape, $canRemove, $own, $noAutofill
 		<?php if ($own) { ?>
 			<details class="passkeyItem" data-passkey-row>
 				<summary>
-					<i class="cmsIcon cmsIcon-user-viewfinder" aria-hidden="true"></i>
+					<i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i>
 					<span class="passkeyItemLabel"><strong><?= $escape($key->name) ?></strong><small>Last used <?= $key->lastUsedAt ? $escape(\Systopic\System\Sys\LocalTime::format($key->lastUsedAt, \Systopic\System\Sys\LocalTime::DATETIME)) : 'never' ?></small></span>
 					<i class="cmsIcon cmsIcon-chevron-down" aria-hidden="true"></i>
 				</summary>
@@ -34,7 +34,7 @@ $passkeyRow = static function ($key) use ($escape, $canRemove, $own, $noAutofill
 		<?php } else { ?>
 			<div class="passkeyItem" data-passkey-row <?= !$canRemove ? 'data-readonly' : '' ?>>
 				<div class="passkeyItemHead">
-					<i class="cmsIcon cmsIcon-user-viewfinder" aria-hidden="true"></i>
+					<i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i>
 					<span class="passkeyItemLabel"><strong><?= $escape($key->name) ?></strong><small>Last used <?= $key->lastUsedAt ? $escape(\Systopic\System\Sys\LocalTime::format($key->lastUsedAt, \Systopic\System\Sys\LocalTime::DATETIME)) : 'never' ?></small></span>
 					<?php if ($canRemove) { ?><button type="button" class="button transparent icononly" data-on_click="passkeyAction" data-passkey-mode="remove" data-key_id="<?= (int) $key->id ?>" aria-label="Remove passkey"><i class="cmsIcon cmsIcon-trash" aria-hidden="true"></i></button><?php } ?>
 				</div>
@@ -64,7 +64,7 @@ $passkeyRow = static function ($key) use ($escape, $canRemove, $own, $noAutofill
             <p class="passkeyEmpty"><?= $escape(Passkeys::unavailableReason()) ?></p>
         <?php } else { ?>
             <?php if (!$own) { ?><p class="tagsHint"><?= $passkeyUser->isBlocked ? 'Recorded passkeys. Sign-in is blocked for this account.' : ($canRemove ? 'You can remove passkeys from this account.' : 'Only the account owner can add or change passkeys.') ?></p><?php } ?>
-            <?php if ($keys === []) { ?><p class="passkeyEmpty"><i class="cmsIcon cmsIcon-user-viewfinder" aria-hidden="true"></i> No passkeys yet.</p><?php } ?>
+            <?php if ($keys === []) { ?><p class="passkeyEmpty"><i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i> No passkeys yet.</p><?php } ?>
             <ul class="passkeyList">
                 <?php foreach ($keys as $key) { $passkeyRow($key); } ?>
             </ul>

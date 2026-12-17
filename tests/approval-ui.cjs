@@ -356,7 +356,7 @@ let log='';server.stderr.on('data',v=>log+=v);
    const review=p.locator('#inline-decision');
    assert.equal(await review.locator('header .barmenu button[aria-label="Close"] .cmsIcon-xmark').count(),1);
    assert.equal(await review.locator('footer button').count(),1);
-   assert.equal(await review.locator('footer button .cmsIcon-user-viewfinder').count(),1);
+   assert.equal(await review.locator('footer button .cmsIcon-user-key').count(),1);
    assert.match(await p.innerText('#inline-decision'),/fluxo-1001/);
    for(const width of [390,820,1920]){
     await p.setViewportSize({width,height:900});
@@ -490,12 +490,14 @@ let log='';server.stderr.on('data',v=>log+=v);
    assert(comparison.includes(otherId.slice(0,24).match(/.{8}/g).join(' ')));
    assert(!comparison.replaceAll(' ','').includes(otherId));
    await views('devices');
+   assert(await p.getByRole('button',{name:'Approve device'}).locator('.cmsIcon-check').isVisible());
    const decline=p.getByRole('button',{name:'Decline browser request'});
    assert(await decline.locator('.cmsIcon-xmark').isVisible());
    const approveRect=await p.getByText('Approve device',{exact:true}).boundingBox();
    const declineRect=await decline.boundingBox();
    assert(declineRect.x>=approveRect.x+approveRect.width && Math.abs(approveRect.y-declineRect.y)<5);
    await p.getByText('Approve device',{exact:true}).click();
+   assert(await p.locator('#approval-proceed .cmsIcon-user-key').isVisible());
    await p.fill('#approval-suffix',otherId.slice(-8));
    await p.click('#approval-proceed');
    await p.getByText('Revoke',{exact:true}).waitFor();
@@ -676,6 +678,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  await firstAttempt.getByText('Request declined',{exact:true}).waitFor();
  const invited=await page(390,7),ref=await id(invited);
  await a.getByText('Verify and approve').waitFor({timeout:8000});
+ assert(await a.getByRole('button',{name:'Verify and approve'}).locator('.cmsIcon-check svg').isVisible());
  for(const width of [1366,820,390]){
   await a.setViewportSize({width,height:900});
   assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -686,6 +689,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  }
  assert(!await a.evaluate(ref=>document.body.innerHTML.includes(ref),ref));
  await a.getByText('Verify and approve').click();
+ assert(await a.locator('#proceed .cmsIcon-user-key svg').isVisible());
  await a.click('#cancel');
  await a.getByText('Verify and approve').click();
  for(const width of [1366,820,390]){
@@ -710,6 +714,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.setViewportSize({width:1366,height:900});
  const b=await page(390);
  await a.getByText('Approve device').waitFor({timeout:8000});
+ assert(await a.getByRole('button',{name:'Approve device'}).locator('.cmsIcon-check svg').isVisible());
  await a.screenshot({path:root+'/pending.png'});
  const secondId=await id(b);
  await a.getByText('Approve device').click();

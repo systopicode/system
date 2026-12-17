@@ -14,9 +14,9 @@ const auth = await read('panels/auth/auth.css');
 const head = await read('panels/admin/head.tpl.php');
 assert.match(head, /viewport-fit=cover,interactive-widget=<\?= \$onAuth \? 'resizes-visual' : 'resizes-content'/);
 const template = new URL('src/Auth/login.card.tpl.php', root).pathname;
-const render = method => method === 'signedIn' ? execFileSync('php', [new URL('tests/auth-screen-fixture.php', root).pathname, method], {encoding:'utf8'}) : execFileSync('php', ['-r', `class http {public static $root='/';} class message {static function flush(...$args){return '';}} $authMethod=$argv[1];$authCodes=true;include $argv[2];`, method, template], {encoding:'utf8'}).replace(/<script>[\s\S]*?<\/script>/g, '');
-const methods = Object.fromEntries(['', 'password', 'code', 'device_code', 'signedIn'].map(method => [method, render(method)]));
-const renderLegal = name => execFileSync('php', ['-r', `class http {public static $root='/';} require $argv[1];include $argv[2];`, new URL('tests/bootstrap.php', root).pathname, new URL('panels/auth/' + name + '.tpl.php', root).pathname], {encoding:'utf8'});
+const render = method => ['signedIn','passkey'].includes(method) ? execFileSync('php', [new URL('tests/auth-screen-fixture.php', root).pathname, method], {encoding:'utf8'}) : execFileSync('php', ['-r', `class http {public static $root='/';} class message {static function flush(...$args){return '';}} $authMethod=$argv[1];$authCodes=true;include $argv[2];`, method, template], {encoding:'utf8'}).replace(/<script>[\s\S]*?<\/script>/g, '');
+const methods = Object.fromEntries(['', 'password', 'code', 'device_code', 'passkey', 'signedIn'].map(method => [method, render(method)]));
+const renderLegal = name => execFileSync('php', ['-r', `class http {public static $root='/';} require $argv[1];include $argv[2];`, new URL('tests/bootstrap.php', root).pathname, new URL('panels/auth/' + name + '/main.tpl.php', root).pathname], {encoding:'utf8'});
 const body = content => `<body class="cms"><div class="authCard cms"><a class="logo"><img alt="fluxo" width="120" height="40"></a>${content}</div><footer class="authFooter"><span>© 2026 systopic GmbH · GUI 0.5.5</span><nav><a>License</a><a>Imprint</a><a>Privacy</a><a>Website</a><a>Help</a></nav></footer></body>`;
 const markup = (content, sheet=auth, globals=base) => `<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual"><style>@layer cms {${globals}\n${sheet}}</style>${body(content)}`;
 const browser = await chromium.launch({channel:process.env.FLUXO_BROWSER_CHANNEL || 'chrome', headless:true});
@@ -26,6 +26,7 @@ try {
   await page.setViewportSize({width,height:width===1200?1400:844});
   for (const method of Object.keys(methods)) {
    await page.setContent(markup(methods[method]));
+   if (method === 'passkey') assert.ok(await page.locator('.passkeyLoginButton .cmsIcon-user-key').isVisible());
    const geometry = await page.evaluate(() => {
     const card=document.querySelector('.authCard'), style=getComputedStyle(document.body), box=card.getBoundingClientRect();
     return {height:box.height,top:box.top,min:innerHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom),max:getComputedStyle(card).maxHeight,wide:document.documentElement.scrollWidth>innerWidth,footer:document.querySelector('.authFooter').getBoundingClientRect().top};
@@ -78,7 +79,7 @@ try {
  await page.setContent(markup('<h1>License</h1><main class="authText"><div class="authScroll"><div style="height:2000px">Legal text</div></div><div class="authLinks">Legal links</div></main><p class="authFoot">Back to sign in</p>'));
  assert.ok(await page.locator('.authScroll').evaluate(node=>node.scrollHeight>node.clientHeight && getComputedStyle(node).overflowY==='auto'));
  // Render the actual legal templates, including the expanded CMS privacy text.
- for (const name of ['privacy', 'license']) {
+ for (const name of ['050_privacy', '030_license']) {
   await page.setContent(markup(renderLegal(name)));
   await page.evaluate(()=>scrollTo(0,0));
   assert.ok(await page.locator('.authScroll').evaluate(node=>node.scrollHeight>node.clientHeight && getComputedStyle(node).overflowY==='auto'));
@@ -106,10 +107,10 @@ try {
  await page.locator('body').evaluate(node=>node.innerHTML='<main>Dashboard</main>');
  assert.equal(await page.evaluate(()=>getComputedStyle(document.body,'::before').content),'none');
  assert.equal(await page.evaluate(()=>getComputedStyle(document.body,'::after').content),'none');
- // During a hard reload the shell can paint before any content is parsed.
- await page.setContent(`<style>@layer cms {${base}\n${auth}}</style><body class="cms system"></body>`);
- assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(240, 243, 244)');
- assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(240, 243, 244)');
+ // During a hard reload the empty shell uses the theme's main colour on both layers.
+ await page.setContent(`<style>@layer cms {${base}\n${auth}} :root{--cmsMainColor:#643b5a}</style><body class="cms system"></body>`);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(100, 59, 90)');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(100, 59, 90)');
  assert.equal(await page.evaluate(()=>getComputedStyle(document.body,'::before').content),'none');
  console.log('ok: mobile methods, safe-area content inset, theme-aware side lights, quiet top/bottom edges, long forms, short viewport, legal scroller, method switches, desktop baseline, auth-to-CMS cleanup');
 } finally {await browser.close();}

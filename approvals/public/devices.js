@@ -169,12 +169,12 @@ export async function review(actor,ref,tag,onCancelled){
 export function mount(root) {
 if (window !== top) throw Error('Open approvals in your own browser window.');
 const profile = root !== document;
-// Standalone approvals do not load the CMS icon stylesheet.
+// Standalone approvals use the same Tabler SVGs without loading CMS styles.
+const artwork = new Map();
 if (!profile) {
- const icons=document.getElementById('decisionIcons')?.content;
- if(icons){
-  document.querySelector('#cancel i').append(icons.firstElementChild);
-  document.querySelector('#proceed i').append(icons.firstElementChild);
+ for(const {dataset,content} of document.querySelectorAll('template[data-approval-icon]')){
+  artwork.set(dataset.approvalIcon,content);
+  for(const slot of document.querySelectorAll('.cmsIcon-'+dataset.approvalIcon))slot.replaceChildren(content.cloneNode(true));
  }
 }
 const loginOffer = profile ? root.dataset.loginOffer : '';
@@ -392,7 +392,9 @@ function item(parent,tag,style,text){
  return node;
 }
 function icon(parent,name){
- item(parent,'i','cmsIcon cmsIcon-'+name).setAttribute('aria-hidden','true');
+ const slot=item(parent,'i','cmsIcon cmsIcon-'+name);
+ slot.setAttribute('aria-hidden','true');
+ if(artwork.has(name))slot.append(artwork.get(name).cloneNode(true));
 }
 function row(area,title,subtitle,actions,{detail='',key='',expires=0}={}){
  const box=item($(area),'article','');
@@ -422,15 +424,16 @@ function row(area,title,subtitle,actions,{detail='',key='',expires=0}={}){
  const buttons=actions.length?item(box,'div','passkeyButtons'):null;
  const text=[title,subtitle,detail].filter(Boolean).join('\n');
  for(const [title,op,id] of actions){
-  const button=document.createElement('button');button.type='button';button.textContent=title;
+  const button=document.createElement('button');button.type='button';
   button.className=['revoke','deny','withdraw'].includes(op)?'button secondary':'button submit';
   if(op==='declineBrowser'||op==='declineInvitedBrowser'){
    button.className='button secondary icononly';
    button.title=title;
    button.setAttribute('aria-label',title);
-   button.textContent='';
-   if(profile)icon(button,'xmark');
-   else button.append($('cancel').querySelector('svg').cloneNode(true));
+   icon(button,'xmark');
+  }else{
+   if(['approve','accept','sign'].includes(op))icon(button,'check');
+   button.append(title);
   }
   button.dataset.key=op+'-'+id;
   button.onclick=()=>{

@@ -49,7 +49,7 @@ if ($authPasskey && $authEndpoint !== '') {
     include __DIR__ . '/passkey-icons.tpl.php';
     $passkeyIcons = ob_get_clean();
     $passkeyBox = '<div class="passkeys passkeyLogin' . $quiet . '" data-passkey-endpoint="' . $e($authEndpoint) . '" data-passkey-origin="' . $e($origin) . '" data-passkey-token="' . $e(\Systopic\System\Auth\PasskeyChallenge::token()) . '"' . ($authMethod === 'passkey' ? ' data-passkey-auto="1"' : '') . '>'
-        . '<button type="button" class="button submit passkeyLoginButton" data-on_click="passkeyAction" data-passkey-mode="login"><i class="cmsIcon cmsIcon-user-viewfinder"></i> <span data-passkey-label>Use your passkey</span></button>'
+        . '<button type="button" class="button submit passkeyLoginButton" data-on_click="passkeyAction" data-passkey-mode="login"><i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i> <span data-passkey-label>Use your passkey</span></button>'
         . '<div class="passkeyAuthFeedback" hidden><div class="passkeyArtwork">' . $passkeyIcons . '</div></div>'
         . '</div>';
 }
@@ -76,7 +76,7 @@ $codeChars = str_split(substr(strtoupper((string) preg_replace('/[^0-9A-Z]/', ''
             <h1>Use your passkey</h1>
             <p class="authLead">Sign in with Face ID, Touch ID or your security key.</p>
             <?= $authMessages ?>
-            <button type="button" class="button submit passkeyLoginButton" data-on_click="passkeyAction" data-passkey-mode="login"><i class="cmsIcon cmsIcon-user-viewfinder"></i> <span data-passkey-label>Use your passkey</span></button>
+            <button type="button" class="button submit passkeyLoginButton" data-on_click="passkeyAction" data-passkey-mode="login"><i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i> <span data-passkey-label>Use your passkey</span></button>
         </div>
     <?php } elseif ($authMethod === 'device_code' && $authCodes) { ?>
         <div class="authBody">
@@ -174,7 +174,7 @@ $codeChars = str_split(substr(strtoupper((string) preg_replace('/[^0-9A-Z]/', ''
         <div class="authMethods cmsChoices">
             <?php if ($authPasskey) { ?>
                 <a class="authMethod cmsChoice ajax" data-focus-id="auth-method-passkey" href="?method=passkey">
-                    <i class="cmsIcon cmsIcon-user-viewfinder"></i>
+                    <i class="cmsIcon cmsIcon-user-key" aria-hidden="true"></i>
                     <span><b>Passkey</b><small>Face ID, Touch ID or a security key.</small></span>
                     <i class="cmsIcon cmsIcon-chevron-right"></i>
                 </a>
