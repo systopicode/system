@@ -200,7 +200,7 @@ const fixed=profile?Number(root.dataset.recipient||0):0;
 const [,subject,email] = profile?[]:location.hash.slice(1).split('/');
 if(subject)history.replaceState(null,'',profile?'#approvals':'#'+account);
 let disposed=false;
-let activationFile,local,db,busy=false,timer,until,deadline,referenceTimer;
+let activationFile,local,db,busy=false,until,deadline,referenceTimer;
 function notice(message='',success=false){
  const el=$('note');
  el.hidden=!message;
@@ -216,7 +216,7 @@ function closeDecision(){
  $('suffix').value='';$('decisionInfo').textContent='';$('decisionTitle').textContent='';$('proceed').querySelector('span').textContent='';
 }
 function lockView(){
- clearTimeout(timer);clearTimeout(deadline);closeDecision();
+ clearTimeout(deadline);closeDecision();
  until=0;expanded.clear();cmsRequests.clear();
  directory=accounts=recipient=null;members.clear();
  for(const group of $('permissions').querySelectorAll('details'))group.remove();
@@ -224,7 +224,7 @@ function lockView(){
  $('subject').value='';$('email').value='';$('inviteError').hidden=true;$('invitePanel').open=false;
  $('account').hidden=false;
  $('key').querySelector('details').open=false;
- $('session').hidden=$('lock').hidden=$('remaining').hidden=true;
+ $('session').hidden=$('refreshApprovals').hidden=$('lock').hidden=$('remaining').hidden=true;
 }
 function decide(title,explanation,info,verify,fn){
  const d=$('decision');
@@ -291,7 +291,7 @@ async function confirmAction(op,ref=''){
   $('key').querySelector('details').open=false;
   local.pending=0;await wait(store().put(local,actor));until=Date.now()+295000;
   $('access').hidden=$('unlock').hidden=$('retry').hidden=true;
-  $('session').hidden=$('lock').hidden=$('remaining').hidden=false;
+  $('session').hidden=$('refreshApprovals').hidden=$('lock').hidden=$('remaining').hidden=false;
   showRemaining();
   clearInterval(referenceTimer);
   deadline=setTimeout(()=>{show();notice('Session ended. Open approvals again to continue.');},295000);
@@ -668,15 +668,15 @@ async function refresh(){
  }
  showRemaining();
  if(focused)Array.from(root.querySelectorAll('[data-key]')).find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
- clearTimeout(timer);timer=setTimeout(()=>run('refresh'),4000);
+
 }
 async function run(op,ref){
  if(disposed||busy)return;
- if(op==='refresh'&&$('decision').open){timer=setTimeout(()=>run('refresh'),1000);return}
- busy=true;clearTimeout(timer);
+ if(op==='refresh'&&$('decision').open)return;
+ busy=true;
  if(op!=='refresh')notice();
  if(!['open','enroll'].includes(op)&&$('session').hidden){busy=false;return}
- for(const id of ['lock','register','unlock','invite'])$(id).disabled=true;
+ for(const id of ['lock','refreshApprovals','register','unlock','invite'])$(id).disabled=true;
  try{
   if(op!=='refresh')await confirmAction(op,ref);
   if(op==='sign')notice(cmsRequests.has(ref)?
@@ -696,10 +696,10 @@ async function run(op,ref){
  catch(e){
   if(disposed)return;
   if(op==='refresh'||op==='open')show();
-  else if(!$('session').hidden)timer=setTimeout(()=>run('refresh'),4000);
+
   report(e.name==='NotAllowedError'?'Passkey cancelled or timed out. Try again when ready.':e.message);
  }
- finally{busy=false;for(const id of ['lock','register','unlock'])$(id).disabled=false;updateCount()}
+ finally{busy=false;for(const id of ['lock','refreshApprovals','register','unlock'])$(id).disabled=false;updateCount()}
 }
 (async()=>{
  if(!window.isSecureContext||!window.PublicKeyCredential||!window.crypto?.subtle){
@@ -752,6 +752,7 @@ async function run(op,ref){
   if(!/^[\p{L}\p{N} .·_-]{1,48}$/u.test(name)){report('Name this browser using letters, numbers, spaces, dots, underscores or hyphens.');$('label').focus();return}
   run('enroll',name);
  };
+ $('refreshApprovals').onclick=()=>run('refresh');
  $('lock').onclick=async()=>{
   show(false);notice('Approvals locked.',true);
   try{await post({step:'lock'});checkStatus()}catch{report('View hidden. Close this window. The SERVER session will expire in five minutes.')}
@@ -769,7 +770,9 @@ function hide(){
  }
 }
 function onFocus(){
- if(!busy&&!document.hidden)checkStatus();
+ if(disposed||busy||document.hidden)return;
+ if($('session').hidden)checkStatus();
+ else if(!fixed)run('refresh');
 }
 window.addEventListener('focus',onFocus);
 window.addEventListener('pagehide',hide);
@@ -777,7 +780,7 @@ return ()=>{
  disposed=true;
  window.removeEventListener('focus',onFocus);
  window.removeEventListener('pagehide',hide);
- hide();clearInterval(clock);clearInterval(referenceTimer);clearTimeout(timer);clearTimeout(deadline);
+ hide();clearInterval(clock);clearInterval(referenceTimer);clearTimeout(deadline);
  db?.close();
 };
 }

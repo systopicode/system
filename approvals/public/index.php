@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD']==='GET') {
 <title>Approvals · fluxo</title>
 <link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
 <header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
-<?php foreach (['xmark' => 'x', 'user-key' => 'user-key', 'check' => 'check'] as $name => $asset) { ?>
+<?php foreach (['xmark' => 'x', 'arrows-rotate' => 'refresh', 'user-key' => 'user-key', 'check' => 'check'] as $name => $asset) { ?>
 <template data-approval-icon="<?= $name ?>"><?php readfile(dirname(__DIR__,2).'/public/icons/tabler/'.$asset.'.svg'); ?></template>
 <?php } ?>
 <div id="approvals" data-browser-name="<?= htmlspecialchars(DeviceName::from(DeviceName::requestAgent()), ENT_QUOTES) ?>"><h1>Approvals</h1>

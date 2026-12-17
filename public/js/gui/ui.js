@@ -1017,11 +1017,6 @@ document.addEventListener('submit', function (event) {
 
 // Relay handles device changes. Approval decisions can expire without a database write.
 if (!customElements.get('cms-live-status')) customElements.define('cms-live-status', class extends HTMLElement {
-    connectedCallback() {
-        this.disconnectedCallback();
-        this.timer = setInterval(() => this.refresh(), 10000);
-    }
-
     refresh(immediate = false) {
         const server = window.sys?.core?.server;
         const target = this.closest('[data-kind][data-object_id]');
@@ -1036,7 +1031,6 @@ if (!customElements.get('cms-live-status')) customElements.define('cms-live-stat
         request.send({path: [], action: 'publicationStatus'});
     }
 
-    disconnectedCallback() { clearInterval(this.timer); }
 });
 
 // A dependent select submits the original option key, including device-specific mode IDs.
@@ -1143,18 +1137,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
             panel?.querySelectorAll('[data-on_click="usbInput"], [data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form:is([action="maintenanceDisplay"],[action="maintenanceLabel"]) :is(button,select,input)')
                 .forEach(el => { el.disabled = true; });
         }, Number(this.dataset.seconds) * 1000);
-        if (!this.dataset.pending) return;
-        const until = Date.now() + Math.min(40, Number(this.dataset.pending)) * 1000;
-        this.timer = setInterval(() => {
-            const server = window.sys?.core?.server;
-            if (!server?.call || server.inFlight || document.hidden || !navigator.onLine ||
-                document.querySelector('dialog[open]:not([data-screenshot])') || document.activeElement?.matches('input,textarea,select')) return;
-            if (Date.now() >= until) clearInterval(this.timer);
-            const dataset = {kind: this.dataset.server ? 'server' : 'player', object_id: this.dataset.server || this.dataset.player, feedback: 'none'};
-            const request = new server.call({method: 'put', dataset, history: false});
-            request.background = true;
-            request.send({path: [], action: 'maintenanceResult'});
-        }, 3000);
+        // A completed command invalidates its device via Relay. No periodic PUTs.
     }
 
     disconnectedCallback() {
@@ -1168,6 +1151,5 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
         this.events?.abort();
         clearTimeout(this.image);
         clearTimeout(this.expiry);
-        clearInterval(this.timer);
     }
 });
