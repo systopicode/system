@@ -208,6 +208,11 @@ var focusPath = (function () {
 
 	/** old takes the attributes of neu. */
 	function attributes(old, neu) {
+        // A live update keeps the user's disclosure choice along the focused path.
+        if (old.matches('details[data-advanced_group][data-kind][data-object_id]') &&
+            ['kind','object_id','advanced_group'].every(key => old.dataset[key] === neu.dataset[key])) {
+            neu.open = old.open;
+        }
         // Kept editor content must keep the version it was based on too.
         // A live render may carry a newer version belonging to somebody else.
         var fieldVersion = old.getAttribute('data-field_version');

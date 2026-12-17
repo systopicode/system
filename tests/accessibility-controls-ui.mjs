@@ -22,6 +22,18 @@ await page.getByRole('radio',{name:'Light',exact:true}).focus();await page.keybo
 assert.equal(await page.getByRole('button',{name:'Edit: Example person',exact:true}).count(),1);
 await page.locator('#required').evaluate(e=>e.checkValidity());assert.equal(await page.locator('#required').getAttribute('aria-invalid'),'true');assert.ok(await page.locator('#required').getAttribute('aria-describedby'));await page.locator('#required').fill('valid');assert.equal(await page.locator('#required').getAttribute('aria-invalid'),'false');
 await page.getByRole('button',{name:'Apply options',exact:true}).focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.splitApplyMenu').getAttribute('aria-expanded'),'true');assert.equal(await page.getByRole('button',{name:'Apply to all formats',exact:true}).evaluate(e=>document.activeElement===e),true);await page.keyboard.press('Escape');assert.equal(await page.locator('.splitApplyMenu').getAttribute('aria-expanded'),'false');assert.equal(await page.locator('.splitApplyMenu').evaluate(e=>document.activeElement===e),true);
+// A queued scroll at the opening position is harmless. Moving the page dismisses the menu.
+await page.locator('section.cms').evaluate(pane=>{
+ pane.style.cssText='display:block;height:450px;overflow:auto';
+ const spacer=document.createElement('div');spacer.id='scroll-test';spacer.style.height='200vh';
+ pane.append(spacer);
+});
+await page.keyboard.press('Enter');
+await page.evaluate(()=>document.querySelector('section.cms').dispatchEvent(new Event('scroll')));
+assert.equal(await page.locator('.splitApplyMenu').getAttribute('aria-expanded'),'true');
+await page.locator('section.cms').evaluate(pane=>pane.scrollBy(0,40));
+await page.waitForFunction(()=>document.querySelector('.splitApplyMenu').getAttribute('aria-expanded')==='false',null,{timeout:2000});
+await page.evaluate(async()=>{document.getElementById('scroll-test').remove();document.querySelector('section.cms').removeAttribute('style');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
 await page.evaluate(()=>openContextMenu({html:'<ul class=contextmenu style="position:fixed;background:white;padding:20px"><li><a data-on_click=rename>Rename</a></li><li><a data-on_click=duplicate>Duplicate</a></li></ul>',event:{sourceElement:document.querySelector('#opener'),e:{detail:0}}}));
 assert.equal(await page.getByRole('button',{name:'Rename',exact:true}).evaluate(e=>document.activeElement===e),true);await page.keyboard.press('ArrowDown');assert.equal(await page.getByRole('button',{name:'Duplicate',exact:true}).evaluate(e=>document.activeElement===e),true);await page.keyboard.press('Escape');assert.equal(await page.locator('#opener').evaluate(e=>document.activeElement===e),true);assert.equal(await page.locator('.contextmenu').count(),0);
 await page.evaluate(()=>{

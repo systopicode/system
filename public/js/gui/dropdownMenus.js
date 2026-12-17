@@ -307,6 +307,7 @@ document.addEventListener('click', function (event) {
 			list.style.maxWidth = 'calc(100vw - 16px)';
 			list.style.left = Math.max(8,(rect.left + width <= window.innerWidth - 8 ? rect.left : rect.right - Math.min(width, window.innerWidth - 16))) + 'px';
 			split.classList.add('is-open');
+            list.openRect = split.getBoundingClientRect();
             if(button.hasAttribute('data-menu-selected')){button.classList.add('selected');button.setAttribute('aria-pressed','true');}
             prepareMenuKeyboard(list, button, event.detail === 0);
 		}
@@ -442,7 +443,12 @@ document.addEventListener("scroll", function (event) {
     const scroller = event.target;
     if (scroller instanceof Element && scroller.closest(".splitApplyList, ul.contextmenu, .dropdown.contextMenu, .HTMLeditorMenu")) return;
     const affects = opener => scroller === document || (opener && scroller instanceof Element && scroller.contains(opener));
-    closeSplitMenus(list => affects(list.splitHome));
+    // A scroll event queued by focusing the opener can arrive after Enter.
+    closeSplitMenus(list => {
+        if (!affects(list.splitHome)) return false;
+        const rect = list.splitHome?.getBoundingClientRect();
+        return !rect || rect.left !== list.openRect?.left || rect.top !== list.openRect?.top;
+    });
     const context = document.querySelector('ul.contextmenu, .dropdown.contextMenu');
     if (context?.matches('body.cmsMobile > ul.contextmenu')) return;
     const opener = contextMenuSource || context?.cmsMenuOpener;
