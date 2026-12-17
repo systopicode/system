@@ -339,6 +339,25 @@ let log='';server.stderr.on('data',v=>log+=v);
    await usbDialog.waitFor({state:'detached'});
    await p.evaluate(()=>window.usbReview);
    console.log('PASS USB device, model, port and passkey');
+   const issued=Math.floor(Date.now()/1000);
+   const revoke=direct({submit:Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action:'signage.manage',
+    target:'a'.repeat(64),server:2,device:'1001',grant:'b'.repeat(32),parameters:{role:'SERVER',operation:'Disable remote control'},
+    id:'f'.repeat(32),issued,expires:issued+40})).toString('base64')});
+   await p.evaluate(request=>{window.revokeReview=window.fluxoReview(request)},revoke.request);
+   await usbDialog.waitFor();
+   assert.match(await usbDialog.innerText(),/Disable remote control/);
+   assert.match(await usbDialog.innerText(),/Device ID\s*fluxo-1001/);
+   assert.doesNotMatch(await usbDialog.innerText(),/USB|undefined/);
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    await p.waitForTimeout(500);
+    assert(await usbDialog.locator('section').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.screenshot({path:root+'/revoke'+width+'.png'});
+   }
+   await p.click('#inline-proceed');
+   await usbDialog.waitFor({state:'detached'});
+   await p.evaluate(()=>window.revokeReview);
+   console.log('PASS disable remote control with SERVER identity and passkey');
    const publication=op=>JSON.parse(cp.execFileSync('php',[require('path').resolve('../signage/server/tests/publication-fixture.php'),op],
     {env,cwd:root,encoding:'utf8'}));
    for(const method of ['close','escape','passkey']){

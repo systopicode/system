@@ -499,8 +499,8 @@ final class Authority
                     || $order['version']<1 || !$hex($order['contentHash']??null)) throw new DomainException();
             } else {
                 array_push($fields,'device','grant','parameters');
-                if ($action === 'signage.manage') {
-                    $params = $order['parameters'] ?? null;
+                $params = $order['parameters'] ?? null;
+                if ($action === 'signage.manage' && $params !== ['role'=>'SERVER','operation'=>'Disable remote control']) {
                     if (!is_array($params) || count($params) !== 5 || !$hex($params['instance'] ?? null)
                         || !in_array($params['role'] ?? null, ['SERVER','PLAYER'], true)
                         || !in_array($params['operation'] ?? null, ['Allow USB input','Block USB input'], true)
