@@ -85,6 +85,14 @@ try {
     $shown=array_column($store->listFor(5,$a)['devices'],'id');
     check('pending identifier is truncated server-side',in_array(substr($b,0,24),$shown,true) && !in_array($b,$shown,true));
     rejects('partial identifier cannot approve',fn()=>$store->decide(5,$a,'approve',substr($b,0,24)));
+    $declined=$store->enroll(5,'test decline','test-decline','test','binding-decline');
+    $prefix=substr($declined,0,24);
+    rejects('no partial prefix for decline',fn()=>$store->decide(5,$a,'declineBrowser',substr($prefix,1)));
+    rejects('decline never revokes active browser',fn()=>$store->decide(5,$a,'declineBrowser',substr($a,0,24)));
+    $store->decide(5,$a,'declineBrowser',$prefix);
+    check('declined device can check its own status',$store->browserStatus(5,$declined,static fn()=>null)===['declined'=>true]);
+    rejects('cannot approve after decline',fn()=>$store->decide(5,$a,'approve',$declined));
+    rejects('cannot decline twice',fn()=>$store->decide(5,$a,'declineBrowser',$prefix));
     $store->decide(5,$a,'approve',$b);
     check('no pending flag after approval',$hasPending()===['pending'=>false]);
     $sync=$store->enroll(5,'phone','credential1','test','local3');
@@ -167,6 +175,9 @@ try {
     $other=$store->enroll(7,'other','cred8','test','bind8');
     rejects('office cannot bypass invitation',fn()=>$store->decide(7,'office','approve',$d));
     rejects('wrong device',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$a));
+    rejects('invited browser needs invitation scope',fn()=>$store->decide(5,$a,'declineBrowser',substr($other,0,24)));
+    $store->decide(5,$a,'declineInvitedBrowser',$inviteId.'/'.substr($other,0,24));
+    rejects('declined browser cannot use an invitation',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$other));
     $store->decide(5,$a,'accept',$inviteId.'/'.$d);
     rejects('second browser not trusted',fn()=>$store->device(7,$other));
     rejects('single use invite',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$d));

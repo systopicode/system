@@ -300,6 +300,11 @@ final class Authority
         $who=$person['actor'];
         $roles=json_decode($person['roles'],true,4,JSON_THROW_ON_ERROR);
         if (array_diff($roles,$this->actions($actor))) throw new DomainException();
+        if ($op==='declineInvitedBrowser') {
+            if ($person['status']!=='pending' || $person['expires']<=time() || count($parts)!==2) throw new DomainException();
+            $this->declineBrowser($who,$parts[1]);
+            return;
+        }
         if ($op==='accept') {
             if ($person['status']!=='pending' || $person['expires']<=time() || count($parts)!==2
                 || array_diff($roles,array_keys(self::PERMISSIONS))) throw new DomainException();
@@ -314,6 +319,15 @@ final class Authority
             $this->query("DELETE FROM requests WHERE actor=?",[$who]);
         }
         $this->notify($person['email'],$op==='accept'?'approved':'revoked');
+    }
+
+    private function declineBrowser(int $actor, string $prefix): void
+    {
+        // Only the displayed prefix is available before verification. Fail on ambiguity.
+        if (!preg_match('/^[0-9a-f]{24}$/D',$prefix)) throw new DomainException();
+        $q = $this->query("UPDATE devices SET status='declined' WHERE actor=? AND substr(id,1,24)=?
+            AND status='pending' AND expires>?",[$actor,$prefix,time()]);
+        if ($q->rowCount()!==1) throw new DomainException('Expired or already processed.');
     }
 
     private function notify(string $email,string $event): void
@@ -359,7 +373,7 @@ final class Authority
         $id = bin2hex(random_bytes(16));
         return $this->transaction(function () use ($id,$actor,$label,$credential,$public,$binding) {
             $this->canEnroll($actor);
-            $this->query("DELETE FROM devices WHERE status='pending' AND expires<=?", [time()]);
+            $this->query("DELETE FROM devices WHERE status IN ('pending','declined') AND expires<=?", [time()]);
             if ($this->query("SELECT COUNT(*) FROM devices WHERE actor=? AND status='pending'",[$actor])->fetchColumn() >= 5)
                 throw new DomainException('Too many pending devices.');
             // A synced passkey may be used on another browser of the same person.
@@ -403,11 +417,12 @@ final class Authority
     public function browserStatus(int $actor, string $id, callable $verifyBinding): array
     {
         $this->checkTrust();
-        $device = $this->query("SELECT binding,status,expires FROM devices WHERE actor=? AND id=? AND status IN ('pending','active')",
+        $device = $this->query("SELECT binding,status,expires FROM devices WHERE actor=? AND id=? AND status IN ('pending','active','declined')",
             [$actor,$id])->fetch(PDO::FETCH_ASSOC);
         if (!$device) throw new DomainException();
         $verifyBinding($device['binding']);
         $now = time();
+        if ($device['status']==='declined') return ['declined'=>true];
         if ($device['status']==='pending') {
             $this->canEnroll($actor);
             return ['remaining'=>max(0,$device['expires']-$now)];
@@ -560,8 +575,9 @@ final class Authority
             } else {
                 $this->device($actor,$by);
             }
-            if (in_array($op,['invite','accept','withdraw'],true)) {
-                $this->manage($actor,$op,$ref);
+            if ($op==='declineBrowser' || in_array($op,['invite','accept','withdraw','declineInvitedBrowser'],true)) {
+                if ($op==='declineBrowser') $this->declineBrowser($actor,$ref);
+                else $this->manage($actor,$op,$ref);
                 $this->audit($actor,$by,$op,$ref,'ok');
                 return;
             }

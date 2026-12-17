@@ -10,6 +10,8 @@
 | Neuer PLAYER oder SERVER im bestehenden Projekt | Unter **Open approvals → Public project key → Download public key** den öffentlichen Projektschlüssel laden und vor der Installation abgleichen. |
 | Inhalte als Entwurf bearbeiten | Für das reine Bearbeiten genügt der normale CMS-Zugang mit den passenden Rechten. |
 
+**Browseranfrage ablehnen.** Das X rechts neben **Approve device** oder **Verify and approve** lehnt nach der Passkey-Bestätigung nur diese Anfrage ab. Andere Browser und die Einladung bleiben gültig. Im anfragenden Browser zeigt **Check status** die Ablehnung an. Über **Start over** lässt sich eine neue Anfrage stellen.
+
 **Anmeldung und Freigabe.** Die Anmeldung öffnet das CMS. Bei der Registrierung lässt sich ein vorhandener Anmelde-Passkey für dieselbe Domain und dasselbe Projekt verwenden. Der Browser erzeugt zusätzlich im Hintergrund einen eigenen lokalen Schlüssel. Touch ID oder die Geräteentsperrung kann für beide Vorgänge verwendet werden. Ein neuer Anmelde-Passkey verleiht keine Freigaberechte.
 
 **Was geschützt ist.** Der Dienst prüft die Signatur der Personen, Browser und Rechte unabhängig von der CMS-Datenbank. Einträge in der CMS-Datenbank allein können keinen Browser freischalten. Die Freigabe gilt nur für die angebundenen Aktionen in einem dafür eingerichteten Projekt. Direkte Änderungen an Inhalten in der Datenbank bleiben möglich. Wer den Host samt privatem Signierschlüssel kontrolliert, kann diesen Schutz umgehen.

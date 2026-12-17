@@ -169,8 +169,8 @@ try {
     if ($v['step']==='begin') {
         $op = $v['op'];
         $ref = $v['ref']??'';
-        if (!is_string($ref) || strlen($ref)>($op==='invite'?3072:128) || !in_array($op,['direct','enroll','open','approve','revoke','sign','deny','invite','accept','withdraw'],true)) throw new DomainException();
-        if (in_array($op,['invite','accept','withdraw'],true)) $store->allowed($actor,'trust.manage');
+        if (!is_string($ref) || strlen($ref)>($op==='invite'?3072:128) || !in_array($op,['direct','enroll','open','approve','revoke','sign','deny','invite','accept','withdraw','declineBrowser','declineInvitedBrowser'],true)) throw new DomainException();
+        if (in_array($op,['invite','accept','withdraw','declineInvitedBrowser'],true)) $store->allowed($actor,'trust.manage');
         if ($op==='invite' && isset($localDirectory)) LocalApprovals::verifyRecipient($actor,$ref,$v['recipientOffer'] ?? '');
         $choices=[];
         if ($op==='enroll' && isset($v['offer'])) {

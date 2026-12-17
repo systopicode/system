@@ -319,7 +319,15 @@ async function checkStatus(manual=false){
   const result=await post({step:'status',challenge,proof});
   if(disposed||browser!==local||$('access').hidden)return;
   statusHint();
-  if(typeof result.pending==='boolean'){
+  if(browser.pending&&result.declined===true){
+   clearInterval(referenceTimer);
+   browser.pending=Date.now();
+   $('checkStatus').hidden=$('comparison').hidden=true;
+   $('browserCode').replaceChildren();
+   $('retry').hidden=false;
+   indicator('Request declined');
+   $('reference').textContent='This browser was not approved. Start over to send a new request.';
+  }else if(typeof result.pending==='boolean'){
    if(browser.pending){
     await wait(store().put({...browser,pending:0},actor));
     browser.pending=0;
@@ -416,6 +424,14 @@ function row(area,title,subtitle,actions,{detail='',key='',expires=0}={}){
  for(const [title,op,id] of actions){
   const button=document.createElement('button');button.type='button';button.textContent=title;
   button.className=['revoke','deny','withdraw'].includes(op)?'button secondary':'button submit';
+  if(op==='declineBrowser'||op==='declineInvitedBrowser'){
+   button.className='button secondary icononly';
+   button.title=title;
+   button.setAttribute('aria-label',title);
+   button.textContent='';
+   if(profile)icon(button,'xmark');
+   else button.append($('cancel').querySelector('svg').cloneNode(true));
+  }
   button.dataset.key=op+'-'+id;
   button.onclick=()=>{
    if(op==='accept'||op==='approve'){
@@ -586,7 +602,8 @@ function management(people,delegable,access){
   if(!manageable)continue;
   for(const device of p.devices||[]){
    row('people',p.email+' · '+device.label,comparisonPrefix(device.id),
-       [['Verify and approve','accept',p.id+'/'+device.id]]);
+       [['Verify and approve','accept',p.id+'/'+device.id],
+        ['Decline browser request','declineInvitedBrowser',p.id+'/'+device.id]]);
   }
  }
 }
@@ -621,7 +638,7 @@ async function refresh(){
   const own=d.id===local.id;
   const pending=d.status==='pending';
   const status=own?'This browser':pending?'Compare ID · '+Math.max(0,d.expires-Math.floor(Date.now()/1000))+' s\n'+comparisonPrefix(d.id):'Approved';
-  row('devices',d.label,status,own?[]:pending?[['Approve device','approve',d.id]]:[['Revoke','revoke',d.id]],
+  row('devices',d.label,status,own?[]:pending?[['Approve device','approve',d.id],['Decline browser request','declineBrowser',d.id]]:[['Revoke','revoke',d.id]],
       pending?{}:{detail:d.id,key:d.id});
  }
  cmsRequests.clear();
@@ -648,6 +665,7 @@ async function run(op,ref){
   if(op==='sign')notice(cmsRequests.has(ref)?
    'Approved. Return to the CMS and repeat the same action before the request expires.':
    'Approved. The SERVER will collect the order. Check its status in the CMS.',true);
+  if(op==='declineBrowser'||op==='declineInvitedBrowser')notice('Browser request declined. No access was granted.',true);
   if(op==='deny')notice('Declined. The action will not run.',true);
   if(op==='accept'||op==='approve')notice('Browser approved. The person can now open approvals.',true);
   if(op==='withdraw'||op==='revoke')notice('Access removed.',true);
