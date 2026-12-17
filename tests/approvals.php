@@ -68,7 +68,7 @@ try {
     $store = new Authority($dir);
     $pair = sodium_crypto_sign_keypair();
     file_put_contents($dir.'/sign.key',sodium_crypto_sign_secretkey($pair));
-    file_put_contents($dir.'/rights.json','{"5":["reload"]}');
+    file_put_contents($dir.'/rights.json','{"5":["reload","publish"]}');
     $store->initializeTrust();
     $a=$store->enroll(5,'a','credential1','test','local1');
     $b=$store->enroll(5,'b','credential2','test','local2');
@@ -107,13 +107,24 @@ try {
     ] as $test=>$changes) {
         rejects($test,fn()=>$store->request(json_encode($changes+$sample,JSON_THROW_ON_ERROR)));
     }
+    rejects('publication cancellation cannot withdraw a maintenance order',fn()=>$store->decide(5,$a,'cancelPublication',$ref));
+    $publish=static fn()=>json_encode(['actor'=>5,'issued'=>time(),'expires'=>time()+120,
+        'purpose'=>'signage.publication','action'=>'publish','id'=>bin2hex(random_bytes(16)),
+        'server'=>12,'version'=>9,'target'=>str_repeat('a',64),'contentHash'=>str_repeat('b',64)]);
+    $cancelled=$store->request($publish());
+    $retry=$store->request($publish());
+    $store->decide(5,$a,'cancelPublication',$cancelled);
+    rejects('cancelled publication cannot be signed later',fn()=>$store->decide(5,$b,'sign',$cancelled));
+    $store->decide(5,$b,'sign',$retry);
+    rejects('approval cannot be withdrawn after signing',fn()=>$store->decide(5,$a,'cancelPublication',$retry));
+    check('only the cancelled request was withdrawn',!empty($store->result($cancelled)['cancelled']) && $store->signature($retry)!==null);
     $declined=$store->request(json_encode($command(5)));
     $store->decide(5,$a,'deny',$declined);
     check('explicit decline', $store->result($declined)===['signature'=>null,'declined'=>true]);
     rejects('declined request cannot be approved',fn()=>$store->decide(5,$b,'sign',$declined));
     file_put_contents($dir.'/rights.json','{}');
     rejects('permission removed before signature',fn()=>$store->decide(5,$b,'sign',$ref));
-    file_put_contents($dir.'/rights.json','{"5":["reload"]}');
+    file_put_contents($dir.'/rights.json','{"5":["reload","publish"]}');
     $store->decide(5,$b,'sign',$ref);
     $sig=hex2bin($store->signature($ref));
     $key=sodium_crypto_sign_publickey($pair);

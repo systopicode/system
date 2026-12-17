@@ -1019,19 +1019,21 @@ document.addEventListener('submit', function (event) {
 if (!customElements.get('cms-live-status')) customElements.define('cms-live-status', class extends HTMLElement {
     connectedCallback() {
         this.disconnectedCallback();
-        this.timer = setInterval(() => {
-            const server = window.sys?.core?.server;
-            const target = this.closest('[data-kind][data-object_id]');
-            if (!server?.call || server.inFlight || !target || document.hidden || !navigator.onLine ||
-                !this.getClientRects().length || document.querySelector('dialog[open]') ||
-                this.querySelector('[role=status]')?.contains(document.activeElement)) return;
-            if (sys.singletons?.relay?.__data?.enabled && !this.querySelector('[data-awaiting-approval]')) return;
+        this.timer = setInterval(() => this.refresh(), 10000);
+    }
 
-            const {kind, object_id} = target.dataset;
-            const request = new server.call({method: 'put', dataset: {kind, object_id, feedback: 'none'}, history: false});
-            request.background = true;
-            request.send({path: [], action: 'publicationStatus'});
-        }, 10000);
+    refresh(immediate = false) {
+        const server = window.sys?.core?.server;
+        const target = this.closest('[data-kind][data-object_id]');
+        if (!server?.call || (!immediate && server.inFlight) || !target || document.hidden || !navigator.onLine ||
+            !this.getClientRects().length || document.querySelector('dialog[open]') ||
+            this.querySelector('[role=status]')?.contains(document.activeElement)) return;
+        if (!immediate && sys.singletons?.relay?.__data?.enabled && !this.querySelector('[data-awaiting-approval]')) return;
+
+        const {kind, object_id} = target.dataset;
+        const request = new server.call({method: 'put', dataset: {kind, object_id, feedback: 'none'}, history: false});
+        request.background = true;
+        request.send({path: [], action: 'publicationStatus'});
     }
 
     disconnectedCallback() { clearInterval(this.timer); }

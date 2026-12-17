@@ -171,10 +171,20 @@ try {
             ? ['order'=>$order,'title'=>Authority::PERMISSIONS[$order['action']],'browserOnly'=>$browserOnly] : []));
     }
     $request=$_SESSION['request']??null;
+    // A late close from another tab must not consume a newer challenge.
+    if (isset($v['cancelPublication']) && ($v['cancelPublication']!==true || !$request
+        || [$actor,$id,'direct',$v['direct']??null]!==array_slice($request,0,4))) throw new DomainException();
     unset($_SESSION['request']);
     if (!$request || $v['step']!=='finish' || [$actor,$id]!==array_slice($request,0,2) || time()>=$request[5]) throw new DomainException();
     [,,$op,$ref,$challenge]=$request;
     if (($op==='direct' || isset($v['direct'])) && ($op!=='direct' || ($v['direct']??null)!==$ref)) throw new DomainException();
+    if (($v['cancelPublication']??false)===true) {
+        // This device proof can only withdraw this unsigned publication. Never accept it as approval.
+        $device=$store->device($actor,$id);
+        deviceProof($device['binding'],$v['proof'],"fluxo-cancel-publication-v1\n".$challenge);
+        $store->decide($actor,$id,'cancelPublication',$ref);
+        respond(['cancelled'=>true]);
+    }
     if ($op==='direct' && ($request[7]??false)===true) {
         if (!ApprovalPolicy::allowsBrowserProof()) throw new DomainException();
         $device=$store->device($actor,$id);

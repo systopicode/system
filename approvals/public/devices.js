@@ -56,7 +56,7 @@ async function verify(options,local,enrolling,create,db,post,setup){
 }
 
 // A direct approval signs one request. It never opens the management session.
-export async function review(actor,ref,tag){
+export async function review(actor,ref,tag,onCancelled){
  if(window!==top || !isSecureContext || !window.PublicKeyCredential)throw Error();
  const db=await storage();
  let local;
@@ -129,13 +129,15 @@ export async function review(actor,ref,tag){
  dialog.setAttribute('aria-labelledby','inline-decisionTitle');
  dialog.querySelector('[form]').setAttribute('form','inline-decisionForm');
  document.body.append(dialog);
+ const challenge=decode(options.challenge);
+ let approved;
  try{
-  return await new Promise((resolve,reject)=>{
+  approved=await new Promise((resolve,reject)=>{
    const cancel=dialog.querySelector('#inline-cancel');
    cancel.onclick=()=>resolve(false);
    dialog.oncancel=e=>{e.preventDefault();resolve(false)};
    const timeout=setTimeout(()=>reject(new DOMException('Approval expired','TimeoutError')),Math.max(0,order.expires*1000-Date.now()));
-   dialog.onclose=()=>{clearTimeout(timeout);resolve(false)};
+   dialog.onclose=()=>{clearTimeout(timeout);if(!cancel.disabled)resolve(false)};
    dialog.querySelector('form').onsubmit=async e=>{
     e.preventDefault();e.stopPropagation();
     if(cancel.disabled)return;
@@ -149,7 +151,19 @@ export async function review(actor,ref,tag){
    };
    dialog.showModal();cancel.focus();
   });
+ }catch(error){
+  if(!publishing || error.name!=='NotAllowedError')throw error;
+  approved=false;
  }finally{dialog.close();dialog.remove()}
+ if(!approved && publishing){
+  if(Date.now()>=order.expires*1000)throw new DOMException('Approval expired','TimeoutError');
+  const prefix=new TextEncoder().encode('fluxo-cancel-publication-v1\n');
+  const proof=await browserProof(local.key,new Uint8Array([...prefix,...challenge]));
+  const result=await post({step:'finish',direct:ref,cancelPublication:true,proof});
+  if(result.cancelled!==true)throw Error();
+  onCancelled?.(order.action);
+ }
+ return approved;
 }
 
 export function mount(root) {

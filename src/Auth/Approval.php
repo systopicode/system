@@ -181,6 +181,7 @@ final class Approval
     {
         $reply = self::exchange(['read'=>hash('sha256',$body)]);
         if (self::verifiedProof($body,$reply)) return 'approved';
+        if (!empty($reply['cancelled'])) return 'cancelled';
         return !empty($reply['declined']) ? 'declined' : 'pending';
     }
 

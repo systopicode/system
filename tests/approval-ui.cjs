@@ -321,6 +321,25 @@ let log='';server.stderr.on('data',v=>log+=v);
    }
    const publication=op=>JSON.parse(cp.execFileSync('php',[require('path').resolve('../signage/server/tests/publication-fixture.php'),op],
     {env,cwd:root,encoding:'utf8'}));
+   for(const method of ['close','escape','passkey']){
+    const item=publication('request');
+    await p.evaluate(({request,method})=>{
+     window.refreshes=0;
+     const widget=document.createElement('cms-live-status');
+     widget.id='cancel-widget'; widget.refresh=()=>window.refreshes++; document.body.append(widget);
+     if(method==='passkey')navigator.credentials.get=async()=>{throw new DOMException('Cancelled','NotAllowedError')};
+     window.result=window.fluxoReview(request);
+    },{request:item.request,method});
+    await p.locator('#inline-decision[open]').waitFor();
+    if(method==='escape')await p.keyboard.press('Escape');
+    else await p.click(method==='passkey'?'#inline-proceed':'#inline-cancel');
+    assert.equal(await p.evaluate(()=>window.result),false);
+    assert.equal(await p.evaluate(()=>{delete navigator.credentials.get;document.querySelector('#cancel-widget').remove();return window.refreshes}),1);
+    const cancelled=publication('read');
+    assert.equal(cancelled.status,'cancelled');
+    assert.equal(cancelled.proof,null);assert.equal(cancelled.activate,null);assert.equal(cancelled.deliver,null);
+   }
+   console.log('PASS close, Escape and cancelled passkey withdraw publication without delivery');
    const queued=publication('request');
    assert.equal(queued.status,'pending');
    assert.equal(queued.activate,null);

@@ -484,10 +484,11 @@ final class Authority
     public function result(string $id): array
     {
         $signature=$this->signature($id);
-        $declined=$signature===null && (bool)$this->query(
-            "SELECT 1 FROM audit WHERE reference=? AND operation='deny' AND result='ok' AND ts>? LIMIT 1",
-            [$id,time()-120])->fetchColumn();
-        return compact('signature','declined');
+        $decision=$signature===null ? $this->query(
+            "SELECT operation FROM audit WHERE reference=? AND operation IN ('deny','cancelPublication') AND result='ok' AND ts>? LIMIT 1",
+            [$id,time()-120])->fetchColumn() : false;
+        $declined=(bool)$decision;
+        return compact('signature','declined') + ($decision==='cancelPublication' ? ['cancelled'=>true] : []);
     }
 
     public function signature(string $id): ?string
@@ -539,7 +540,11 @@ final class Authority
                 $body=$this->pendingBody($actor,$ref);
                 $sig = sodium_crypto_sign_detached("fluxo-approval-v1\n".$body, file_get_contents($this->dir.'/sign.key'));
                 $q = $this->query('UPDATE requests SET signature=? WHERE id=? AND expires>? AND signature IS NULL',[bin2hex($sig),$ref,time()]);
-            } elseif ($op === 'deny') {
+            } elseif ($op === 'deny' || $op === 'cancelPublication') {
+                if ($op === 'cancelPublication') {
+                    $order=self::order($this->pendingBody($actor,$ref));
+                    if ($order['purpose']!=='signage.publication') throw new DomainException();
+                }
                 $q = $this->query('DELETE FROM requests WHERE actor=? AND id=? AND signature IS NULL',[$actor,$ref]);
             } else {
                 throw new DomainException('Unknown operation.');
