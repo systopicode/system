@@ -3,7 +3,7 @@ require __DIR__ . '/bootstrap.php';
 use Systopic\System\Ui\Icons;
 foreach (Icons::registry()['outline'] as $key => $asset) {
     check('registered key '.$key, Icons::classes($key) === 'cmsIcon cmsIcon-'.$key);
-    check('local asset '.$asset, is_file(dirname(__DIR__).'/public/icons/'.(str_ends_with($asset, '-line-duotone') ? 'solar/' : 'tabler/').$asset.'.svg'));
+    check('local asset '.$asset, is_file(dirname(__DIR__).'/public/icons/'.(str_ends_with($asset, '-primary') ? 'phosphor/' : (str_ends_with($asset, '-line-duotone') ? 'solar/' : 'tabler/')).$asset.'.svg'));
 }
 check('native navigation classes resolve', Icons::classes('cmsIcon cmsIcon-duotone cmsIcon-gear') === 'cmsIcon cmsIcon-gear cmsIcon-duotone');
 check('legacy classes are unsupported', Icons::classes('fa-duotone fa-gear') === 'cmsIcon cmsIcon-circle-question');

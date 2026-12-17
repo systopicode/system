@@ -20,17 +20,28 @@ final class ApprovalPolicy
     /** Only the CMS knows the PLAYER's last reported mode. Never take it from a form. */
     public static function browserOnly(array $order, ?string $currentMode): bool
     {
-        return self::routineMaintenance($order) && ($order['action']==='screenshot'
+        return self::allowsBrowserProof() && self::routineOrder($order, $currentMode);
+    }
+
+    public static function routineOrder(array $order, ?string $currentMode): bool
+    {
+        return self::routineParameters($order) && ($order['action']!=='display'
             || ($currentMode!==null && $order['parameters']['mode']===$currentMode));
     }
 
     /** Recheck the scope independently when redeeming the authenticated tag. */
     public static function routineMaintenance(array $order): bool
     {
-        if (!self::allowsBrowserProof() || ($order['purpose']??null)!=='signage.maintenance') return false;
+        return self::allowsBrowserProof() && self::routineParameters($order);
+    }
+
+    private static function routineParameters(array $order): bool
+    {
+        if (($order['purpose']??null)!=='signage.maintenance') return false;
         $params=$order['parameters']??null;
-        if ($order['action']==='screenshot') return $params===[];
-        return $order['action']==='display' && is_array($params) && count($params)===2
+        $action=$order['action']??null;
+        if (in_array($action,['screenshot','scrollOn','scrollOff','startDemo','endDemo'],true)) return $params===[];
+        return $action==='display' && is_array($params) && count($params)===2
             && is_string($params['mode']??null)
             && preg_match('/^(?:auto|[1-9][0-9]{0,4}x[1-9][0-9]{0,4}:[1-9][0-9]{0,9})$/D',$params['mode'])
             && in_array($params['rotation']??null,['0','1','2','3'],true);

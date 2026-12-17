@@ -228,7 +228,8 @@ let log='';server.stderr.on('data',v=>log+=v);
     const before=await count();
     for(const width of [390,820,1366]){
      await p.setViewportSize({width,height:900});
-     for(const item of [submit('screenshot',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
+     for(const item of [submit('screenshot',{}),submit('scrollOn',{}),submit('scrollOff',{}),
+                        submit('startDemo',{}),submit('endDemo',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
                         submit('display',{mode:signal,rotation:'2'},signal)]){
       assert.equal(item.proof(),null);
       assert.equal(await review(item.request),true);

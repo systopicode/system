@@ -168,6 +168,22 @@
       "changes": "original Phosphor Duotone geometry; separated primary/secondary masks"
     },
     {
+      "path": "public/icons/phosphor/monitor-play-primary.svg",
+      "provider": "phosphor",
+      "version": "2.1.1",
+      "sha256": "4562340a7ac30a75c1c4f69ef242d2fa08402fc349792815eb55dbe838b5cfc2",
+      "source": "https://registry.npmjs.org/@phosphor-icons/core/-/core-2.1.1.tgz",
+      "changes": "original Phosphor Duotone geometry; separated primary/secondary masks"
+    },
+    {
+      "path": "public/icons/phosphor/monitor-play-secondary.svg",
+      "provider": "phosphor",
+      "version": "2.1.1",
+      "sha256": "9e0d1159e730df3357eb8e751474f3f4722e6f12770668f2084fd1159ad5dfea",
+      "source": "https://registry.npmjs.org/@phosphor-icons/core/-/core-2.1.1.tgz",
+      "changes": "original Phosphor Duotone geometry; separated primary/secondary masks"
+    },
+    {
       "path": "public/icons/phosphor/monitor-primary.svg",
       "provider": "phosphor",
       "version": "2.1.1",
@@ -388,6 +404,14 @@
       "provider": "tabler",
       "version": "3.50.0",
       "sha256": "f9c3c6805c95c23e8515e058636602b855321e22d538e99e335ab762364d63d2",
+      "source": "https://registry.npmjs.org/@tabler/icons/-/icons-3.50.0.tgz",
+      "changes": "regular stroke 2 retained, removed provider classes"
+    },
+    {
+      "path": "public/icons/tabler/broadcast.svg",
+      "provider": "tabler",
+      "version": "3.50.0",
+      "sha256": "e6ef0a47bb82f649f4d8e1b58603fafa7be8f34cbdf5f3a7bb37ef7ce7f62932",
       "source": "https://registry.npmjs.org/@tabler/icons/-/icons-3.50.0.tgz",
       "changes": "regular stroke 2 retained, removed provider classes"
     },

@@ -17,6 +17,7 @@
   --icon-bold: url("../icons/tabler/bold.svg");
   --icon-bolt: url("../icons/tabler/bolt.svg");
   --icon-braces: url("../icons/tabler/braces.svg");
+  --icon-broadcast: url("../icons/tabler/broadcast.svg");
   --icon-bug: url("../icons/tabler/bug.svg");
   --icon-building: url("../icons/tabler/building.svg");
   --icon-buildings: url("../icons/tabler/buildings.svg");
@@ -137,6 +138,7 @@
   --icon-menu-2: url("../icons/tabler/menu-2.svg");
   --icon-message: url("../icons/tabler/message.svg");
   --icon-minus: url("../icons/tabler/minus.svg");
+  --icon-monitor-play-primary: url("../icons/phosphor/monitor-play-primary.svg");
   --icon-moon: url("../icons/tabler/moon.svg");
   --icon-movie: url("../icons/tabler/movie.svg");
   --icon-movie-off: url("../icons/tabler/movie-off.svg");
@@ -238,6 +240,7 @@
 .cmsIcon-box-archive { --icon-mask: var(--icon-archive); }
 .cmsIcon-brackets-curly { --icon-mask: var(--icon-braces); }
 .cmsIcon-briefcase-medical { --icon-mask: var(--icon-first-aid-kit); }
+.cmsIcon-broadcast { --icon-mask: var(--icon-broadcast); }
 .cmsIcon-broom { --icon-mask: var(--icon-eraser); }
 .cmsIcon-bug { --icon-mask: var(--icon-bug); }
 .cmsIcon-building { --icon-mask: var(--icon-building); }
@@ -367,6 +370,7 @@
 .cmsIcon-mobile-screen { --icon-mask: var(--icon-device-mobile); }
 .cmsIcon-mobile-screen-button { --icon-mask: var(--icon-device-mobile); }
 .cmsIcon-mobile-slash { --icon-mask: var(--icon-device-mobile-off); }
+.cmsIcon-monitor-play { --icon-mask: var(--icon-monitor-play-primary); }
 .cmsIcon-moon { --icon-mask: var(--icon-moon); }
 .cmsIcon-music { --icon-mask: var(--icon-music); }
 .cmsIcon-object-scan { --icon-mask: var(--icon-object-scan); }
@@ -461,3 +465,4 @@
 .cmsIcon.cmsIcon-duotone.cmsIcon-address-book { --icon-mask: url("../icons/phosphor/address-book-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/address-book-secondary.svg"); }
 .cmsIcon.cmsIcon-duotone.cmsIcon-user { --icon-mask: url("../icons/phosphor/user-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/user-secondary.svg"); }
 .cmsIcon.cmsIcon-duotone.cmsIcon-display { --icon-mask: url("../icons/phosphor/monitor-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/monitor-secondary.svg"); }
+.cmsIcon.cmsIcon-duotone.cmsIcon-monitor-play { --icon-mask: url("../icons/phosphor/monitor-play-primary.svg"); --icon-secondary-mask: url("../icons/phosphor/monitor-play-secondary.svg"); }

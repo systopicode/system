@@ -1044,13 +1044,13 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
         const widget = this.closest('section.widget');
         const clearImage = () => widget.querySelector('img')?.remove();
         if (this.dataset.image) this.image = setTimeout(clearImage, Number(this.dataset.image) * 1000);
-        this.expiry = setTimeout(() => {
+        if (this.dataset.seconds) this.expiry = setTimeout(() => {
             this.disconnectedCallback();
             clearImage();
             widget.querySelector('[role=status]').textContent = 'Maintenance ended. Check access to reconnect.';
             widget.querySelector('.button.ajax')?.remove();
             const panel = widget.closest('.pylonSheetDetail');
-            panel?.querySelectorAll('[data-on_click="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
+            panel?.querySelectorAll('[data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
                 .forEach(el => { el.disabled = true; });
         }, Number(this.dataset.seconds) * 1000);
         if (!this.dataset.pending) return;

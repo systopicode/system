@@ -115,6 +115,8 @@
     "play": "player-play",
     "circle-play": "circle-play",
     "desktop": "device-desktop",
+    "monitor-play": "monitor-play-primary",
+    "broadcast": "broadcast",
     "laptop": "device-laptop",
     "images": "library-photo",
     "image": "photo",
@@ -248,7 +250,8 @@
     "calendar-days": "calendar-dots",
     "address-book": "address-book",
     "user": "user",
-    "display": "monitor"
+    "display": "monitor",
+    "monitor-play": "monitor-play"
   },
   "tablerFilled": {},
   "cssAliases": {

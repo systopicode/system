@@ -23,7 +23,7 @@ try {
  await page.goto(origin,{waitUntil:'networkidle'});
  assert.equal(await page.locator('svg.passkeyIcon').count(),3,'passkey artwork is parsed as real SVG');
  assert.ok(await page.locator('svg.passkeyIcon path').count()>0,'original SVG paths are rendered');
- await page.evaluate(async assets=>{await Promise.all(assets.map(async path=>{const image=new Image();image.src=path;await image.decode();}));},[...new Set(Object.values(registry.outline))].map(name=>'/public/icons/'+(name.endsWith('-line-duotone')?'solar/':'tabler/')+name+'.svg'));
+ await page.evaluate(async assets=>{await Promise.all(assets.map(async path=>{const image=new Image();image.src=path;await image.decode();}));},[...new Set(Object.values(registry.outline))].map(name=>'/public/icons/'+(name.endsWith('-primary')?'phosphor/':name.endsWith('-line-duotone')?'solar/':'tabler/')+name+'.svg'));
 
  assert.ok(requests.filter(u=>u.endsWith('.svg')).length>=Object.keys(registry.duotone).length*2,'the full displayed icon catalogue actually loads its SVG images');
  for(const width of [1440,768,390]){

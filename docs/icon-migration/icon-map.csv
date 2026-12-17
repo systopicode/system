@@ -20,6 +20,7 @@ bolt,Tabler Outline,bolt,
 box-archive,Tabler Outline,archive,
 brackets-curly,Tabler Outline,braces,
 briefcase-medical,Tabler Outline,first-aid-kit,
+broadcast,Tabler Outline,broadcast,
 broom,Tabler Outline,eraser,
 bug,Tabler Outline,bug,
 building,Tabler Outline,building,
@@ -149,6 +150,7 @@ mobile,Tabler Outline,device-mobile,
 mobile-screen,Tabler Outline,device-mobile,
 mobile-screen-button,Tabler Outline,device-mobile,
 mobile-slash,Tabler Outline,device-mobile-off,
+monitor-play,Phosphor primary,monitor-play-primary,
 moon,Tabler Outline,moon,
 music,Tabler Outline,music,
 object-scan,Tabler Outline,object-scan,
@@ -239,6 +241,7 @@ files,Phosphor Duotone,files,primary/secondary masks
 gear,Phosphor Duotone,gear-six,primary/secondary masks
 lock,Phosphor Duotone,lock,primary/secondary masks
 magnifying-glass,Phosphor Duotone,magnifying-glass,primary/secondary masks
+monitor-play,Phosphor Duotone,monitor-play,primary/secondary masks
 sitemap,Phosphor Duotone,tree-structure,primary/secondary masks
 user,Phosphor Duotone,user,primary/secondary masks
 users,Phosphor Duotone,users,primary/secondary masks
