@@ -20,6 +20,16 @@
 
 **Wenn ein Gerät verloren geht.** Unter **Manage approvals → Open approvals → Browsers** den Zugriff des Browsers widerrufen. Den Anmelde-Passkey bei Bedarf zusätzlich unter **Passkeys** entfernen. Änderungen der Anmeldedaten ändern keine bestätigten Freigabeschlüssel. Bei Verlust aller bestätigten Browser ist eine Wiederherstellung durch den Betreiber erforderlich.
 
+## Änderungen bestätigen
+
+1. Den Entwurf wie gewohnt bearbeiten. Bei **Not saved yet** das Formular offen lassen und **Open approvals** wählen. Alternativ über **Profil → Sign-in & Security → Manage approvals** öffnen.
+2. Vorgang, Projekt und Ziel prüfen. Nur die eigene Anforderung mit dem registrierten Browser bestätigen. Eine unerwartete Anfrage ablehnen.
+3. Im ursprünglichen Tab dieselbe CMS-Aktion mit unveränderten Werten erneut auslösen, solange der Zähler läuft. Bei einer automatischen Feldspeicherung den unveränderten Inhalt erneut zum Speichern senden. Nur eine erfolgreiche Speichermeldung oder der erneut geladene Wert bestätigt die Änderung. Für einen geänderten Wert oder eine andere Seitenfassung neu anfordern.
+
+Die Frist für diese CMS-Aktionen beträgt höchstens zwei Minuten ab Anforderung. Die Freigabe ist an Konto, Sitzung, Ziel und Änderung gebunden. Geheime Einstellungswerte und der HTML-Inhalt werden für den Abgleich im CMS verarbeitet und nicht in die Freigabeansicht übertragen. Signage-Wartungsaufträge laufen separat höchstens 40 Sekunden.
+
+Bei eingerichteter oder vorbereiteter Freigabe prüfen unter anderem Seitenmenü und Seitenleiste die Veröffentlichung, Zeitplanung und direkte Feldänderungen an veröffentlichten Seiten. Weitere Prüfungen betreffen Seiten- und Medienzugriff, Medienquelle und Löschen, Domains, Weiterleitungen, Projekteinstellungen und automatische Bereinigung. Das ist keine pauschale Sperre aller Schreibzugriffe von Erweiterungen. Für bestehende Installationen vor dem Update die benötigten Rechte je Person prüfen. Neu hinzugekommene Rechte wie pages.live, pages.schedule, access.content oder settings.change werden bestehenden Konten nicht automatisch zugeteilt. Änderungen über die Vertrauensverwaltung oder den unten beschriebenen signierten Büroprozess vornehmen.
+
 ## 1. Im eigenen CMS einrichten
 
 Voraussetzungen sind HTTPS, PHP 8.4 mit PDO SQLite, Sodium, OpenSSL und der Composer-Abhängigkeit lbuchs/webauthn. Das Projektverzeichnis oberhalb von public und config müssen für die Einrichtung durch PHP beschreibbar sein. Nur public im Web freigeben. Anwendungen unterschiedlicher Vertrauensstufen auf getrennten Origins betreiben. Der Freigabepfad trennt Projekte organisatorisch. JavaScript auf demselben Origin hat Zugriff auf denselben Browserspeicher.

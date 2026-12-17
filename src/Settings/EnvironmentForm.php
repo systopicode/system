@@ -1467,6 +1467,20 @@ final class EnvironmentForm
         }
         $package = (string) \http::dataset('package');
         $path = (string) \http::dataset('path');
+        $writes = ['providerRemove','save','resetValue','addFree','prune','dropOrphans','dropOrphan',
+            'addEntry','removeBlock','moveEntryBefore','moveEntryAfter'];
+        if (in_array($action, $writes, true) && \Systopic\System\Auth\Approval::required()) {
+            $input = match ($action) {
+                'save' => self::posted(),
+                'addFree' => [\http::dataset('key'), \http::dataset('value')],
+                'moveEntryBefore','moveEntryAfter' => [\http::dragdata('key'), \http::dataset('key')],
+                'providerRemove' => \http::dataset('key'),
+                'addEntry','dropOrphan' => \http::dataset('name'),
+                default => null,
+            };
+            if (!\Systopic\System\Auth\Approval::change('settings.change',
+                ['change'=>$action,'file'=>$file,'package'=>$package,'setting'=>$path], $input)) return;
+        }
         $pruned = null;
         $result = match ($action) {
             'providerRemove' => self::changeProvider($package, $path, $file, false),

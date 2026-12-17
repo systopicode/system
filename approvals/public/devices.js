@@ -141,7 +141,7 @@ function row(area,text,actions,title='',details='',remaining=''){
   const heading=document.createElement('strong');
   heading.textContent=title;box.append(heading);
   const time=document.createElement('small');
-  time.textContent=remaining+' s remaining';box.append(time);
+  time.dataset.expires=String(remaining);box.append(time);
  }
  label.textContent=text;box.append(label);
  if(details){
@@ -185,7 +185,7 @@ function management(people,delegable){
    const label=document.createElement('label'),check=document.createElement('input');
    check.type='checkbox';check.value=role;
    label.append(check,permissionNames.get(role)||role);const section=role.split('.')[0];
-   const category=({trust:'People and access',users:'People and access',roles:'People and access',groups:'People and access',access:'People and access',pages:'Publishing',backup:'System',database:'System',assets:'System',media:'System'})[section]||'Signage';
+   const category=({trust:'People and access',users:'People and access',roles:'People and access',groups:'People and access',access:'People and access',pages:'Publishing',settings:'System',backup:'System',database:'System',assets:'System',media:'System'})[section]||'Signage';
    let group=Array.from($('permissions').querySelectorAll('details')).find(el=>el.firstChild.textContent===category);
    if(!group){
     group=document.createElement('details');const title=document.createElement('summary');title.textContent=category;
@@ -223,6 +223,14 @@ function management(people,delegable){
   }
  }
 }
+function showRemaining(){
+ for(const time of document.querySelectorAll('#requests small[data-expires]')){
+  const left=Number(time.dataset.expires)-Math.floor(Date.now()/1000);
+  time.textContent=left>0?left+' s remaining':'Expired. Request this action again in the CMS.';
+  if(left<=0)for(const button of time.parentElement.querySelectorAll('button'))button.disabled=true;
+ }
+}
+setInterval(showRemaining,1000);
 async function refresh(){
  if($('session').hidden)return;
  if(Date.now()>=until){show();notice('Session ended. Open approvals again.');return}
@@ -255,12 +263,16 @@ async function refresh(){
    }
    if(field==='parameters' && JSON.stringify(value)==='{}')continue;
    if(field==='target' && value && typeof value==='object'){
-    for(const [k,v] of Object.entries(value))lines.push(k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())+' · '+(typeof v==='string'?v:JSON.stringify(v)));
+    for(const [k,v] of Object.entries(value)){
+     if(k==='revision')continue;
+     lines.push(k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())+' · '+(typeof v==='string'?v:JSON.stringify(v)));
+    }
    }else lines.push(field+' · '+JSON.stringify(value));
   }
   row('requests',lines.join('\n'),[['Approve','sign',r.id],['Decline','deny',r.id]],title,
-      JSON.stringify(task,null,2),Math.max(0,r.expires-Math.floor(Date.now()/1000)));
+      JSON.stringify(task,null,2),r.expires);
  }
+ showRemaining();
  if(focused)Array.from(document.querySelectorAll('button[data-key]')).find(el=>el.dataset.key===focused)?.focus({preventScroll:true});
  clearTimeout(timer);timer=setTimeout(()=>run('refresh'),4000);
 }

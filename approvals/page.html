@@ -6,7 +6,7 @@
 <main><h1>Approvals</h1>
 <div class="bar"><p id="account"></p><button class="secondary" hidden id="lock">Lock</button></div>
 <p id="note" role="status" hidden></p>
-<section id="launch" hidden><h2>Start in your CMS</h2><p>Sign in, open your profile and select <strong>Security → Manage approvals</strong>. For the first browser choose <strong>Set up approvals</strong>.</p></section>
+<section id="launch" hidden><h2>Start in your CMS</h2><p>Sign in, open your profile and select <strong>Sign-in &amp; Security → Manage approvals</strong>. For the first browser choose <strong>Set up approvals</strong>.</p></section>
 <section id="new" hidden>
 <h2 id="registrationTitle">Register this browser</h2>
 <div hidden id="setup"><p>Use your private <strong>activate.fluxo</strong> file once to set up the first browser. Keep it private.</p><label>Activation file<input type="file" id="activation" accept=".fluxo"></label></div>
@@ -26,7 +26,7 @@
 <div class="buttons"><button id="proceed" value="ok">Verify with passkey</button><button class="secondary" id="cancel" type="button">Cancel</button></div>
 </form></dialog>
 <div id="session" hidden>
-<section><h2>Pending actions</h2><p>Check the action and destination. Decline any request you did not start.</p><div id="requests"></div></section>
+<section><h2>Pending actions</h2><p>Check the destination before approving. Decline requests you did not start. For CMS changes, return to the original tab and repeat the action before time runs out.</p><div id="requests"></div></section>
 <section id="management" hidden>
 <h2>Trusted people</h2>
 <p>Invite someone you know. Verify their browser ID with them directly. Invitations expire after 24 hours.</p>

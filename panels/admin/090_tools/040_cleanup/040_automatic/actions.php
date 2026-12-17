@@ -4,6 +4,10 @@ use Systopic\System\Maintenance\Runner;
 if (!in_array($this->action, ['preview', 'previewCleanup', 'run', 'rotateWebcron', 'disableWebcron'], true)) return;
 if (!\Systopic\System\Auth\Session::isSuperuser()) { \message::error('Only a superuser can run cleanup.'); return; }
 if (!in_array(strtoupper((string) \http::$method), ['POST', 'PUT'], true)) { \message::error('Use the cleanup controls to start a run.'); return; }
+if (in_array($this->action, ['rotateWebcron','disableWebcron','run'], true)
+    && !\Systopic\System\Auth\Approval::confirmed('settings.maintenance', [
+        'change'=>$this->action, 'job'=>$this->action==='run' ? (string) \http::dataset('job') : ''
+    ])) return;
 try {
     if ($this->action === 'rotateWebcron') {
         $this->webcronKey = \Systopic\System\Maintenance\Webcron::rotate();

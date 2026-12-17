@@ -41,6 +41,19 @@ final class Approval
             : 'Approvals are not set up yet. Ask the person responsible for installation. This action was blocked.';
     }
 
+    /** Bind private values to this session without forwarding credentials or source HTML. */
+    public static function change(string $action, array $target, mixed $values): bool
+    {
+        if (!self::required()) return true;
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            \message::error('Sign in again before requesting approval.');
+            return false;
+        }
+        $key = $_SESSION['fluxoApprovalBinding'] ??= bin2hex(random_bytes(32));
+        $target['revision'] = hash_hmac('sha256', serialize($values), $key);
+        return self::confirmed($action, $target);
+    }
+
     public static function confirmed(string $action, array $target): bool
     {
         if (!self::required()) return true;
@@ -87,7 +100,11 @@ final class Approval
                 self::submit($body);
                 $_SESSION['fluxoApprovals'][$hash] = ['expires'=>$now+120,'body'=>$body];
             }
-            \message::info('Confirm under Profile → Sign-in & Security → Manage approvals, then repeat this action within two minutes.');
+            // Keep the original form open. A pending write must never look like a successful save.
+            $url = htmlspecialchars((string) self::link(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $seconds = max(0, $_SESSION['fluxoApprovals'][$hash]['expires'] - time());
+            \message::error('Not saved yet. <a target="_blank" rel="noopener noreferrer" href="'.$url.'">Open approvals</a> in a new tab. '
+                .'Check the request, approve it and repeat the same action here within '.$seconds.' seconds.');
         } catch (\RuntimeException|\JsonException) {
             \message::error('This action requires an authorised device and an available approval service.');
         }

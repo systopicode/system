@@ -2,8 +2,8 @@
 <section class="widget">
     <header><h2>Trusted people and devices</h2></header>
     <main>
-        <p><?= $first ? 'Activate the first browser with the private file from installation. Other people only need an invitation.' : 'Review sensitive actions and manage approved browsers. New browsers need approval from a trusted device.' ?></p>
-        <p>Signing in alone does not grant approval rights.</p>
+        <p><?= $first ? 'Use the activate.fluxo file from installation once to approve the first browser. If you were invited, ask the installer to finish this step.' : 'Review sensitive actions and manage approved browsers. New browsers need approval from a trusted device.' ?></p>
+        <p>Your sign-in passkey can also confirm actions. Each new browser needs approval, even with a synced passkey.</p>
     </main>
     <footer>
         <?php if ($localApproval) { ?>

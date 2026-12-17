@@ -39,6 +39,8 @@ namespace {
     putenv('FLUXO_APPROVAL_GROUPS=7');
     check('profile link',Approval::link()==='https://approval.test/#5');
     check('pending request',!Approval::confirmed('pages.publish',['page'=>12]));
+    check('pending message gives the next step and real time left',
+        str_contains(message::$last, 'https://approval.test/#5') && preg_match('/within (119|120) seconds/',message::$last)===1);
     $body=reset($submitted);
     $proofs[hash('sha256',$body)]=bin2hex(sodium_crypto_sign_detached("fluxo-approval-v1\n".$body,sodium_crypto_sign_secretkey($pair)));
     check('approval cannot change target',!Approval::confirmed('pages.publish',['page'=>13]));
@@ -55,6 +57,13 @@ namespace {
     $count=count($submitted);
     check('decline does not auto-resubmit', !Approval::confirmed('pages.publish',['page'=>12]) && count($submitted)===$count);
     check('user can retry immediately', !Approval::confirmed('pages.publish',['page'=>12]) && count($submitted)===$count+1);
+    check('private setting needs confirmation',!Approval::change('settings.change',['setting'=>'mail'],['fixture-secret']));
+    $body=end($submitted);
+    check('private values excluded from requests',!str_contains($body,'fixture-secret'));
+    $proofs[hash('sha256',$body)]=bin2hex(sodium_crypto_sign_detached("fluxo-approval-v1\n".$body,sodium_crypto_sign_secretkey($pair)));
+    check('changed setting needs new approval',!Approval::change('settings.change',['setting'=>'mail'],['different']));
+    check('unchanged setting can be saved',Approval::change('settings.change',['setting'=>'mail'],['fixture-secret']));
+    check('setting proof consumed',!Approval::change('settings.change',['setting'=>'mail'],['fixture-secret']));
     $backup = (object)['backupFiles'=>true,'backupPageSettings'=>false,
         'taskList'=>[['action'=>'backupFiles'],['action'=>'finishBackup']],'taskListNextIndex'=>0];
     $guard = \Systopic\System\Auth\BackupApproval::class;
