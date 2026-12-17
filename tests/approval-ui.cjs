@@ -32,7 +32,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  try {
  const errors=[];
  async function page(width,account=5){
-  const p=await browser.newPage({viewport:{width,height:900},hasTouch:width<1000});
+  const p=await browser.newPage({viewport:{width,height:900},hasTouch:width<1000||process.argv.includes('--profile')});
   p.setDefaultTimeout(4500);
   p.on('pageerror',e=>errors.push(String(e)));
   const c=await p.context().newCDPSession(p);
@@ -50,9 +50,12 @@ let log='';server.stderr.on('data',v=>log+=v);
   if(firstLink && process.argv.includes('--profile')){
    const url=origin+'/project/admin/user/security/';
    let html='';
-   const style=fs.readdirSync('public/css').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('public/css/'+f,'utf8')).concat(fs.readFileSync('panels/admin/user/profile.css','utf8')).join('\n').replace(/url\([^)]*\)/g,'none');
+   const style=fs.readdirSync('public/css').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('public/css/'+f,'utf8')).concat(fs.readFileSync('panels/admin/user/profile.css','utf8')).join('\n').replace(/url\("\.\.\/icons\/tabler\/([\w-]+)\.svg"\)|url\([^)]*\)/g,(_,name)=>
+    ['shield-check','folder-open','lock-open','lock','check','user-key','password','user-scan','plus','trash','chevron-down'].includes(name)
+      ? 'url(data:image/svg+xml;base64,'+fs.readFileSync('public/icons/tabler/'+name+'.svg').toString('base64')+')':'none');
    const loader=fs.readFileSync('public/js/gui/approvals.js','utf8');
-   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'}));
+   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'}));
+   await p.context().addCookies([{url:origin,name:'SIDfixture',value:'cms-session',httpOnly:true,secure:true}]);
    await p.goto(url);
    const login=await p.evaluate(async()=>{
     const k=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Fluxo'},user:{id:new Uint8Array([5]),name:'test',displayName:'Test'},pubKeyCredParams:[{alg:-7,type:'public-key'}],authenticatorSelection:{userVerification:'required',residentKey:'required'}}});
@@ -66,11 +69,21 @@ let log='';server.stderr.on('data',v=>log+=v);
    await profile();
    assert.equal(await p.locator('iframe').count(),0);
    await p.locator('#approval-choice').waitFor();
+   assert(await p.locator('#approval-registrationHelp').isHidden());
+   assert(await p.locator('#approval-note').isHidden());
    for(const width of [390,820,1366]){
     await p.setViewportSize({width,height:900});
     await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
-    await p.locator('#approval-separate').check();
-    await p.locator('#approval-separate').uncheck();
+    const box=p.getByRole('checkbox',{name:'Create a separate passkey'});
+    const caption=p.locator('#approval-choice label').last();
+    if(width<1000)await caption.tap();else await caption.click();
+    assert(await box.isChecked());
+    assert.match(await p.innerText('#approval-nextStep'),/new passkey/);
+    await p.screenshot({path:root+'/checked'+width+'.png'});
+    await box.press('Space');
+    assert(!await box.isChecked());
+    assert.match(await p.innerText('#approval-nextStep'),/CMS passkey/);
+    await p.waitForTimeout(200);
     await p.locator('body').evaluate(()=>document.fonts.ready);
     assert(await p.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.screenshot({path:root+'/profile'+width+'.png'});
@@ -90,11 +103,14 @@ let log='';server.stderr.on('data',v=>log+=v);
    await p.locator('#approval-unlock').click();
    await p.locator('#approval-devices article').first().waitFor();
    assert.equal((await credentials()).length,1);
+   assert.match(await p.innerText('#approval-remaining'),/^Locks in 4:/);
    await p.screenshot({path:root+'/profile-open.png'});
    await p.click('#approval-invitePanel summary');
    await p.fill('#approval-subject','7');await p.fill('#approval-email','editor@example.invalid');
    await p.getByText('Signage',{exact:true}).click();
-   await p.check('#approval-permissions input[value=reload]');
+   await p.locator('#approval-permissions label[for="approval-role-reload"]').first().click();
+   assert(await p.locator('#approval-permissions input[value=reload]').isChecked());
+   await p.screenshot({path:root+'/invite.png',fullPage:true});
    await p.click('#approval-invite');
    for(const width of [1366,820,390]){
     await p.setViewportSize({width,height:900});
@@ -105,7 +121,25 @@ let log='';server.stderr.on('data',v=>log+=v);
     await p.screenshot({path:root+'/decision'+width+'.png'});
     await p.click('#approval-cancel');
    }
+   const approvalCookie=async()=>(await p.context().cookies()).find(c=>c.name.startsWith('__Host-fluxoapproval'));
+   const cookie=await approvalCookie();
+   assert(cookie && cookie.secure && cookie.httpOnly && cookie.sameSite==='Strict');
+   const locked=p.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().step==='lock');
    await p.locator('#approval-lock').click();
+   const device=(await locked).request().postDataJSON().device;
+   assert(await p.locator('#approval-remaining').isHidden());
+   const list=()=>p.evaluate(async({base,device})=>(await fetch(base,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:5,device,step:'list'})
+   })).status,{base,device});
+   assert.equal(await list(),403,'lock ends access');
+   assert((await p.context().cookies()).some(c=>c.name==='SIDfixture'&&c.value==='cms-session'));
+   await p.click('#approval-unlock');
+   await p.locator('#approval-devices article').first().waitFor();
+   assert.notEqual((await approvalCookie()).value,cookie.value);
+   assert.equal(await list(),200);
+   await p.context().clearCookies({name:cookie.name});
+   assert.equal(await list(),403,'CMS cookie alone cannot list approvals');
+   await p.click('#approval-lock');
    await p.locator('#approval-access').waitFor();
    assert.deepEqual(errors,[]);
    assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));

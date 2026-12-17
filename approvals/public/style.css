@@ -32,9 +32,9 @@ dialog form{margin:0}
 #inviteError{color:#972d0c}
 #reference strong{display:block;color:#172125;margin:.6rem 0;font-family:monospace;font-size:1rem}
 [hidden]{display:none!important}
-@media(max-width:480px){body>main{margin:1rem auto}h1{font-size:1.5rem}article button{margin-right:.25rem}}
-body>main{width:min(38rem,92%);margin:2rem auto;overflow-wrap:anywhere}
-body>main section{margin:1rem 0;background:white;border:1px solid #c8d3d8;border-radius:.5rem;padding:clamp(1rem,3vw,1.5rem)}
+@media(max-width:480px){#approvals{margin:1rem auto}h1{font-size:1.5rem}article button{margin-right:.25rem}}
+#approvals{width:min(38rem,92%);margin:2rem auto;overflow-wrap:anywhere}
+#approvals section{margin:1rem 0;background:white;border:1px solid #c8d3d8;border-radius:.5rem;padding:clamp(1rem,3vw,1.5rem)}
 h1,h2{line-height:1.2;margin:0 0 .75rem}h2{font-size:1.25rem}
 p{color:#425762;margin:.5rem 0}
 input,button{font:inherit;border:1px solid #96a8ae;border-radius:.35rem;padding:.7rem 1rem;margin:.5rem .5rem 0 0;min-height:48px}
@@ -58,7 +58,6 @@ pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;un
 button:hover{filter:brightness(.97)}
 article pre{margin:.5rem 0}
 article details pre{background:#eff3f4;padding:.8rem;border-radius:.35rem;font-size:.86rem}
-@media(max-width:480px){body>main{margin:1.25rem auto}body>header{padding:1rem}#invitePanel button{width:100%}}
+@media(max-width:480px){#approvals{margin:1.25rem auto}body>header{padding:1rem}#invitePanel button{width:100%}}
 
-#choice{display:flex;align-items:center;gap:.6rem;margin:.75rem 0;font-weight:500}
-#choice input{margin:0;flex:none;min-height:0}
+#actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}

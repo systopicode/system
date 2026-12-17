@@ -32,7 +32,7 @@ function lockView(){
  until=0;expanded.clear();cmsRequests.clear();
  for(const id of ['requests','people','devices','permissions'])$(id).replaceChildren();
  $('subject').value='';$('email').value='';$('inviteError').hidden=true;$('invitePanel').open=false;
- $('session').hidden=true;$('lock').hidden=true;
+ $('session').hidden=$('lock').hidden=$('remaining').hidden=true;
 }
 function decide(title,explanation,info,verify,fn){
  const d=$('decision');
@@ -106,18 +106,23 @@ async function confirmAction(op,ref=''){
   await wait(store().put(local,actor));show();
  }else if(op==='open'){
   local.pending=0;await wait(store().put(local,actor));until=Date.now()+295000;
-  $('access').hidden=true;$('session').hidden=false;$('lock').hidden=false;
+  $('access').hidden=$('unlock').hidden=$('retry').hidden=true;
+  $('session').hidden=$('lock').hidden=$('remaining').hidden=false;
+  showRemaining();
   clearInterval(referenceTimer);
   deadline=setTimeout(()=>{show();notice('Session ended. Open approvals again to continue.');},295000);
  }
 }
 function show(){
  lockView();clearInterval(referenceTimer);
- $('new').hidden=!!local;$('access').hidden=!local;
+ $('actions').hidden=false;
+ $('new').hidden=$('register').hidden=!!local;
+ $('access').hidden=$('unlock').hidden=!local;
+ $('retry').hidden=true;
  if(!local)return;
  $('name').textContent=local.label;
  $('reference').textContent=local.pending?'Compare this ID with your approver. Once approved, open approvals.':'Use your passkey to review requests.';
- $('retry').hidden=true;$('countdown').hidden=!local.pending;
+ $('countdown').hidden=!local.pending;
  if(!local.pending)return;
  const code=document.createElement('strong');code.textContent=local.id;
  $('reference').append(' ',code);
@@ -184,14 +189,22 @@ function management(people,delegable){
   for(const role of delegable){
    const label=document.createElement('label'),check=document.createElement('input');
    check.type='checkbox';check.value=role;
-   label.append(check,permissionNames.get(role)||role);const section=role.split('.')[0];
+   label.textContent=permissionNames.get(role)||role;
+   const section=role.split('.')[0];
    const category=({trust:'People and access',users:'People and access',roles:'People and access',groups:'People and access',access:'People and access',pages:'Publishing',settings:'System',backup:'System',database:'System',assets:'System',media:'System'})[section]||'Signage';
    let group=Array.from($('permissions').querySelectorAll('details')).find(el=>el.firstChild.textContent===category);
    if(!group){
     group=document.createElement('details');const title=document.createElement('summary');title.textContent=category;
     group.append(title);group.open=delegable.length<=8;$('permissions').append(group);
    }
-   group.append(label);
+   if(profile){
+    const row=$('choice').firstElementChild.cloneNode(true);
+    check.className='custom';check.id='approval-role-'+role;
+    row.querySelector('input').replaceWith(check);
+    row.lastElementChild.replaceWith(label);
+    for(const target of row.querySelectorAll('label'))target.htmlFor=check.id;
+    group.append(row);
+   }else{label.prepend(check);group.append(label)}
   }
   if(subject&&/^[1-9][0-9]*$/.test(subject)&&email){
    $('subject').value=subject;$('email').value=decodeURIComponent(email||'');
@@ -224,6 +237,10 @@ function management(people,delegable){
  }
 }
 function showRemaining(){
+ if(!$('session').hidden){
+  const seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+  $('remaining').textContent='Locks in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ }
  for(const time of $('requests').querySelectorAll('small[data-expires]')){
   const left=Number(time.dataset.expires)-Math.floor(Date.now()/1000);
   time.textContent=left>0?left+' s remaining':'Expired. Request this action again in the CMS.';
@@ -312,16 +329,14 @@ async function run(op,ref){
  }
  if(!Number.isSafeInteger(actor)||actor<1){$('launch').hidden=false;return}
  if(ticket){
-  $('registrationTitle').textContent='Set up approvals';
   $('setup').hidden=false;$('registrationHelp').hidden=true;
-  $('register').textContent='Activate this browser';
+  $('registerLabel').textContent='Activate this browser';
  }
  if(loginOffer){
   $('choice').hidden=false;
-  $('registrationHelp').textContent='Ask a trusted person to verify this browser after registration.';
   $('separate').onchange=()=>{
-   $('nextStep').textContent=$('separate').checked?'Create a new passkey for approvals when prompted.':
-    'Use your existing CMS passkey. This browser needs its own approval, even with a synced passkey.';
+   $('nextStep').textContent=$('separate').checked?'You’ll create a new passkey just for approvals.':
+    'Your CMS passkey will be used. Approve each browser separately.';
   };
   $('separate').onchange();
  }

@@ -27,9 +27,9 @@ if ($_SERVER['REQUEST_METHOD']==='GET') {
 <title>Approvals · fluxo</title>
 <link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
 <header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
-<main><h1>Approvals</h1>
+<div id="approvals"><h1>Approvals</h1>
 <?php readfile(dirname(__DIR__).'/page.html'); ?>
-</main><script type="module" src="./devices.js"></script></html>
+</div><script type="module" src="./devices.js"></script></html>
     <?php
     exit;
 }
@@ -79,8 +79,20 @@ if ($_SERVER['REQUEST_METHOD']!=='POST'  || ($_SERVER['HTTP_ORIGIN']??'')!==$ori
     http_response_code(403);
     exit;
 }
+// Fail closed if a host starts a CMS session before dispatching approval requests.
+if (session_status() !== PHP_SESSION_NONE) {
+    http_response_code(503);
+    exit;
+}
 session_name('__Host-fluxoapproval'.substr(hash('sha256',$localPath??'/'),0,12));
-session_start(['cookie_secure'=>true,'cookie_httponly'=>true,'cookie_samesite'=>'Strict','cookie_path'=>'/','use_strict_mode'=>true]);
+if (!session_start([
+    'cookie_secure'=>true, 'cookie_httponly'=>true, 'cookie_samesite'=>'Strict',
+    'cookie_path'=>'/', 'cookie_domain'=>'', 'cookie_lifetime'=>0,
+    'use_cookies'=>true, 'use_only_cookies'=>true, 'use_strict_mode'=>true,
+])) {
+    http_response_code(503);
+    exit;
+}
 try {
     $v=json_decode(file_get_contents('php://input',false,null,0,32768),true,12,JSON_THROW_ON_ERROR);
     $actor = $v['actor'];
