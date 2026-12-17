@@ -1,5 +1,8 @@
-<?php if ($localApproval) { ?>
+<?php
+use Systopic\System\Auth\DeviceName;
+if ($localApproval) { ?>
 <fluxo-approvals class="widget" id="approvals" data-feedback="none"
+    data-browser-name="<?= $e(DeviceName::from(DeviceName::requestAgent())) ?>"
     data-account="<?= $e(parse_url($approval, PHP_URL_FRAGMENT)) ?>" data-login-offer="<?= $e($offer) ?>">
     <header><h2><i class="cmsIcon cmsIcon-shield-check" aria-hidden="true"></i>Trusted people and devices</h2></header>
     <?php

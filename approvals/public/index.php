@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Systopic\System\Approvals\Authority;
+use Systopic\System\Auth\DeviceName;
 use Systopic\System\Auth\LocalApprovals;
 use lbuchs\WebAuthn\WebAuthn;
 
@@ -21,13 +22,14 @@ if (!$origin || !$dir || (!isset($installation) && !is_dir($dir)) || !preg_match
     exit;
 }
 if ($_SERVER['REQUEST_METHOD']==='GET') {
+    require_once dirname(__DIR__,2).'/src/Auth/DeviceName.php';
     ?>
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Approvals · fluxo</title>
 <link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.png">
 <header><img src="./fluxo.svg" width="166" height="49" alt="fluxo"></header>
-<div id="approvals"><h1>Approvals</h1>
+<div id="approvals" data-browser-name="<?= htmlspecialchars(DeviceName::from(DeviceName::requestAgent()), ENT_QUOTES) ?>"><h1>Approvals</h1>
 <?php readfile(dirname(__DIR__).'/page.html'); ?>
 </div><script type="module" src="./devices.js"></script></html>
     <?php

@@ -355,7 +355,7 @@ final class Authority
 
     public function enroll(int $actor, string $label, string $credential, string $public, string $binding): string
     {
-        if ($actor < 1 || !preg_match('/^[\pL\pN ._-]{1,48}$/uD', $label)) throw new DomainException('Check device name.');
+        if ($actor < 1 || !preg_match('/^[\pL\pN .·_-]{1,48}$/uD', $label)) throw new DomainException('Check device name.');
         $id = bin2hex(random_bytes(16));
         return $this->transaction(function () use ($id,$actor,$label,$credential,$public,$binding) {
             $this->canEnroll($actor);

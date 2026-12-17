@@ -23,6 +23,7 @@ try {
         $approval=Approval::link();
         $reply=['url'=>$approval];
         if (isset($data['login'])) {
+            $_SERVER['HTTP_USER_AGENT']=$data['agent']??'';
             $key=new class {
                 public string $rpId='approval.test', $project='example';
                 public object $credentialId, $publicKey;

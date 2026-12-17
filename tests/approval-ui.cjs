@@ -62,8 +62,9 @@ let log='';server.stderr.on('data',v=>log+=v);
     return {id:k.id,der:Array.from(new Uint8Array(k.response.getPublicKey()))};
    });
    login.pem=require('crypto').createPublicKey({type:'spki',format:'der',key:Buffer.from(login.der)}).export({format:'pem',type:'spki'});
+   const agent='Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15) Firefox/130.0';
    const profile=async()=>{
-    html=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify({profile:true,login}),encoding:'utf8'})).html;
+    html=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify({profile:true,login,agent}),encoding:'utf8'})).html;
     await p.reload();
    };
    await profile();
@@ -74,6 +75,7 @@ let log='';server.stderr.on('data',v=>log+=v);
    for(const width of [390,820,1366]){
     await p.setViewportSize({width,height:900});
     await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+    assert.equal(await p.inputValue('#approval-label'),'Mac · Firefox');
     const box=p.getByRole('checkbox',{name:'Create a separate passkey'});
     const caption=p.locator('#approval-choice label').last();
     if(width<1000)await caption.tap();else await caption.click();
@@ -88,7 +90,7 @@ let log='';server.stderr.on('data',v=>log+=v);
     assert(await p.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.screenshot({path:root+'/profile'+width+'.png'});
    }
-   await p.locator('#approval-label').fill('Safari on my MacBook');
+   await p.locator('#approval-label').fill('Office Mac');
    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.click('#approval-chooseFile')]);
    await chooser.setFiles(root+'/office/activate.fluxo');
    assert.equal(await p.locator('#approval-filename').innerText(),'activate.fluxo');
@@ -100,6 +102,8 @@ let log='';server.stderr.on('data',v=>log+=v);
    assert(await p.locator('#approval-unlock').isVisible());
    login.pem=login.pem.replace('MFk','AAk');
    await profile();
+   await p.locator('#approval-name').waitFor();
+   assert.equal(await p.textContent('#approval-name'),'Office Mac');
    await p.locator('#approval-unlock').click();
    await p.locator('#approval-devices article').first().waitFor();
    assert.equal((await credentials()).length,1);
@@ -147,6 +151,9 @@ let log='';server.stderr.on('data',v=>log+=v);
    return;
   }
   await p.goto(firstLink||origin+base+'#'+account);
+  await p.locator('#label').waitFor();
+  const suggestion=await p.inputValue('#label');
+  assert.match(suggestion,/^.+ · Chrome$/);
   if(firstLink){
    await p.locator('#chooseFile').waitFor();
    for(const width of [390,820,1366]){
@@ -157,15 +164,17 @@ let log='';server.stderr.on('data',v=>log+=v);
     assert.equal(await p.locator('body > header').count(),1);
     await p.screenshot({path:root+'/activation'+width+'.png'});
    }
-   await p.fill('#label','Test registration');
    await p.setInputFiles('#activation',{name:'wrong.fluxo',mimeType:'application/octet-stream',buffer:Buffer.alloc(64,97)});
    await p.click('#register');await p.locator('#note').getByText(/unavailable/).waitFor();
    assert(!fs.existsSync(root+'/.authority.approvals'));
    await p.setInputFiles('#activation',root+'/office/activate.fluxo');
    firstLink=null;
   }
-  await p.fill('#label','Test '+width);await p.click('#register');
+  const name=width===1366 ? suggestion : 'Test '+width;
+  if(width!==1366)await p.fill('#label',name);
+  await p.click('#register');
   await p.locator('#reference').waitFor();
+  assert.equal(await p.textContent('#name'),name);
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.screenshot({path:root+'/'+width+'.png'});
   return p;

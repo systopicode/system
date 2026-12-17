@@ -340,6 +340,8 @@ async function run(op,ref){
   };
   $('separate').onchange();
  }
+ // Only a suggestion for new registrations. Never change a stored browser name.
+ $('label').defaultValue=(profile ? root : document.getElementById('approvals')).dataset.browserName || '';
  $('account').textContent='Account '+actor+' · '+location.hostname;
  const req=indexedDB.open('fluxo-approvals:'+endpoint.pathname,1);
  req.onupgradeneeded=()=>req.result.createObjectStore('devices');
@@ -353,7 +355,7 @@ async function run(op,ref){
  $('register').onclick=()=>{
   const name=$('label').value.trim();
   if(ticket&&!$('activation').files.length){report('Choose your activate.fluxo file first.');$('chooseFile').focus();return}
-  if(!/^[\p{L}\p{N} ._-]{1,48}$/u.test(name)){report('Name this browser using letters, numbers, spaces, dots, underscores or hyphens.');$('label').focus();return}
+  if(!/^[\p{L}\p{N} .·_-]{1,48}$/u.test(name)){report('Name this browser using letters, numbers, spaces, dots, underscores or hyphens.');$('label').focus();return}
   run('enroll',name);
  };
  $('lock').onclick=async()=>{
