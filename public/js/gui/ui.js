@@ -1140,7 +1140,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
             widget.querySelector('[role=status]').textContent = 'Maintenance ended. Check access to reconnect.';
             widget.querySelector('.button.ajax')?.remove();
             const panel = widget.closest('.pylonSheetDetail');
-            panel?.querySelectorAll('[data-on_click="usbInput"], [data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
+            panel?.querySelectorAll('[data-on_click="usbInput"], [data-on_click="maintenanceOrder"], [data-on_change="maintenanceOrder"], form:is([action="maintenanceDisplay"],[action="maintenanceLabel"]) :is(button,select,input)')
                 .forEach(el => { el.disabled = true; });
         }, Number(this.dataset.seconds) * 1000);
         if (!this.dataset.pending) return;
