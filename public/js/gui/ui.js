@@ -616,6 +616,7 @@ document.addEventListener('click', function (event) {
 /** Shared focus and keyboard behavior; existing close actions keep their own routes. */
 (function () {
     const opened = new Map();
+    const expanded = new Set();
     let previous = document.activeElement;
     const visible = el => !el.hidden && !!el.getClientRects().length;
     const boxes = () => [...document.querySelectorAll('.cmslightbox')].filter(visible);
@@ -634,6 +635,16 @@ document.addEventListener('click', function (event) {
         });
         document.querySelectorAll(':is(.widget,.cmsBox) > summary, .dashTasks details > summary').forEach(summary => {
             if (summary.querySelector(':scope > .summaryToggle')) return;
+            // Keep each device's disclosure choices across a Relay redraw, in this tab only.
+            const details = summary.parentElement;
+            const {kind, object_id, advanced_group} = details.dataset;
+            if (kind && object_id && advanced_group) {
+                const key = [kind, object_id, advanced_group].join('/');
+                if (expanded.has(key)) details.open = true;
+                details.addEventListener('toggle', () => {
+                    if (details.isConnected) details.open ? expanded.add(key) : expanded.delete(key);
+                });
+            }
             const toggle = document.createElement('button');
             toggle.type = 'button';
             toggle.className = 'button transparent icononly summaryToggle';
@@ -1024,4 +1035,41 @@ if (!customElements.get('cms-live-status')) customElements.define('cms-live-stat
     }
 
     disconnectedCallback() { clearInterval(this.timer); }
+});
+
+// A maintenance result can arrive without a Relay event. Only check while a signed order is pending.
+if (!customElements.get('cms-maintenance-window')) customElements.define('cms-maintenance-window', class extends HTMLElement {
+    connectedCallback() {
+        this.disconnectedCallback();
+        const widget = this.closest('section.widget');
+        const clearImage = () => widget.querySelector('img')?.remove();
+        if (this.dataset.image) this.image = setTimeout(clearImage, Number(this.dataset.image) * 1000);
+        this.expiry = setTimeout(() => {
+            this.disconnectedCallback();
+            clearImage();
+            widget.querySelector('[role=status]').textContent = 'Maintenance ended. Check access to reconnect.';
+            widget.querySelector('.button.ajax')?.remove();
+            const panel = widget.closest('.pylonSheetDetail');
+            panel?.querySelectorAll('[data-on_click="maintenanceOrder"], form[action="maintenanceDisplay"] :is(button,select)')
+                .forEach(el => { el.disabled = true; });
+        }, Number(this.dataset.seconds) * 1000);
+        if (!this.dataset.pending) return;
+        const until = Date.now() + Math.min(40, Number(this.dataset.pending)) * 1000;
+        this.timer = setInterval(() => {
+            const server = window.sys?.core?.server;
+            if (!server?.call || server.inFlight || document.hidden || !navigator.onLine ||
+                document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
+            if (Date.now() >= until) clearInterval(this.timer);
+            const dataset = {kind: 'player', object_id: this.dataset.player, feedback: 'none'};
+            const request = new server.call({method: 'put', dataset, history: false});
+            request.background = true;
+            request.send({path: [], action: 'maintenanceResult'});
+        }, 3000);
+    }
+
+    disconnectedCallback() {
+        clearTimeout(this.image);
+        clearTimeout(this.expiry);
+        clearInterval(this.timer);
+    }
 });
