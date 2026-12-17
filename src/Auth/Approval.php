@@ -152,7 +152,7 @@ final class Approval
         return false;
     }
 
-    public static function submit(string $body): bool
+    public static function submit(string $body, ?string $currentDisplayMode = null): bool
     {
         if (LocalApprovals::setup()) throw new \RuntimeException(self::setupMessage());
         $request = json_decode($body,true,16,JSON_THROW_ON_ERROR);
@@ -166,7 +166,8 @@ final class Approval
             throw $error;
         }
         if (($reply['id'] ?? '') !== hash('sha256',$body)) throw new \RuntimeException('Approval request failed.');
-        return LocalApprovals::prompt($request['actor'],$reply['id'],$request['purpose']==='system.action');
+        return LocalApprovals::prompt($request['actor'],$reply['id'],$request['purpose']==='system.action',
+            ApprovalPolicy::browserOnly($request,$currentDisplayMode));
     }
 
     public static function projectFingerprint(): ?string

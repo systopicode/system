@@ -514,7 +514,7 @@ final class Authority
         return $body;
     }
 
-    /** Caller verifies both the device signature and the WebAuthn assertion for this exact decision. */
+    /** Caller checks the device signature and, unless browser proof alone is authorised, WebAuthn. */
     public function decide(int $actor, string $by, string $op, string $ref): void
     {
         $this->transaction(function () use ($actor,$by,$op,$ref) {

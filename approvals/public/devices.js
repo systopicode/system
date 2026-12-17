@@ -29,6 +29,9 @@ async function storage(){
  req.onupgradeneeded=()=>req.result.createObjectStore('devices');
  return wait(req);
 }
+async function browserProof(key,challenge){
+ return encode(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key.privateKey,challenge));
+}
 async function verify(options,local,enrolling,create,db,post,setup){
  options.challenge=decode(options.challenge);
  if(create)options.user.id=decode(options.user.id);
@@ -43,9 +46,9 @@ async function verify(options,local,enrolling,create,db,post,setup){
    tx.oncomplete=ok;tx.onabort=()=>fail(Error('Allow storage in a regular browser window and try again.'));
   });
  }
- const proof=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key.privateKey,options.challenge);
+ const proof=await browserProof(key,options.challenge);
  const r=credential.response;
- const value=await post({step:'finish',...setup,proof:encode(proof),credential:credential.id,client:encode(r.clientDataJSON),
+ const value=await post({step:'finish',...setup,proof,credential:credential.id,client:encode(r.clientDataJSON),
   ...(enrolling?{binding:encode(await crypto.subtle.exportKey('raw',key.publicKey))}:{}),
   ...(create?{attestation:encode(r.attestationObject)}:
   {auth:encode(r.authenticatorData),signature:encode(r.signature)})});
@@ -66,7 +69,12 @@ export async function review(actor,ref,tag){
   if(!response.ok)throw Error();
   return response.json();
  };
- const {options,order,title}=await post({op:'direct',ref,tag,step:'begin'});
+ const {options,order,title,browserOnly}=await post({op:'direct',ref,tag,step:'begin'});
+ if(browserOnly){
+  const proof=await browserProof(local.key,decode(options.challenge));
+  const result=await post({step:'finish',direct:ref,proof});
+  return result.ok===true;
+ }
  // Use the same CMS decision dialog as the profile. No project data is parsed as HTML.
  const template=await fetch(endpoint,{credentials:'omit'});
  if(!template.ok)throw Error();

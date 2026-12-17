@@ -11,6 +11,31 @@ final class ApprovalPolicy
         'pages.publishAll', 'pages.unPublishAll', 'pages.deletePage', 'media.change',
     ];
 
+    public static function allowsBrowserProof(): bool
+    {
+        return LocalApprovals::enabled() && LocalApprovals::setup()===null && getenv('FLUXO_APPROVAL_STRICT')===false
+            && getenv('FLUXO_APPROVAL_ORIGIN')===false;
+    }
+
+    /** Only the CMS knows the PLAYER's last reported mode. Never take it from a form. */
+    public static function browserOnly(array $order, ?string $currentMode): bool
+    {
+        return self::routineMaintenance($order) && ($order['action']==='screenshot'
+            || ($currentMode!==null && $order['parameters']['mode']===$currentMode));
+    }
+
+    /** Recheck the scope independently when redeeming the authenticated tag. */
+    public static function routineMaintenance(array $order): bool
+    {
+        if (!self::allowsBrowserProof() || ($order['purpose']??null)!=='signage.maintenance') return false;
+        $params=$order['parameters']??null;
+        if ($order['action']==='screenshot') return $params===[];
+        return $order['action']==='display' && is_array($params) && count($params)===2
+            && is_string($params['mode']??null)
+            && preg_match('/^(?:auto|[1-9][0-9]{0,4}x[1-9][0-9]{0,4}:[1-9][0-9]{0,9})$/D',$params['mode'])
+            && in_array($params['rotation']??null,['0','1','2','3'],true);
+    }
+
     public static function needsConfirmation(string $action): bool
     {
         if (!Approval::required()) return false;

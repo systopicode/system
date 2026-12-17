@@ -103,9 +103,11 @@ try {
         }
     } elseif (isset($data['submit'])) {
         $body=base64_decode($data['submit'],true);
-        Approval::submit($body);
+        $mode=$data['currentMode']??null;
+        Approval::submit($body,$mode);
+        $browserOnly=ApprovalPolicy::browserOnly(json_decode($body,true),$mode);
         $ref=hash('sha256',$body);
-        $reply=['id'=>$ref,'request'=>'5.'.$ref.'.'.LocalApprovals::directTag(5,$ref).'.queued'];
+        $reply=['id'=>$ref,'request'=>'5.'.$ref.'.'.LocalApprovals::directTag(5,$ref,$browserOnly).'.queued'];
     } else {
         $body=base64_decode($data['payload'],true);
         $reply=['signature'=>Approval::proof($body),

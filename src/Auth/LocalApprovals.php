@@ -138,20 +138,21 @@ final class LocalApprovals
         } catch (\Throwable) { return false; }
     }
 
-    public static function prompt(int $actor,string $ref,bool $retry): bool
+    public static function prompt(int $actor,string $ref,bool $retry,bool $browserOnly=false): bool
     {
         if (!self::$url || self::$setup || headers_sent()
             || ($_SERVER['HTTP_X_FLUXO_APPROVAL']??'')!=='direct') return false;
-        $tag=self::directTag($actor,$ref);
+        $tag=self::directTag($actor,$ref,$browserOnly);
         header('Cache-Control: no-store');
         header('X-Fluxo-Approval: '.$actor.'.'.$ref.'.'.$tag.'.'.($retry?'retry':'queued'));
         return true;
     }
 
-    public static function directTag(int $actor,string $ref): string
+    public static function directTag(int $actor,string $ref,bool $browserOnly=false): string
     {
         if (self::$setup || !self::$url || !preg_match('/^[0-9a-f]{64}$/D',$ref)) throw new \DomainException();
-        return self::offerTag("direct\n".$actor."\n".$ref);
+        // Bind the required proof to the exact order. The client cannot downgrade a passkey prompt.
+        return self::offerTag(($browserOnly?"browser\n":"direct\n").$actor."\n".$ref);
     }
 
     public static function publicKey(): string

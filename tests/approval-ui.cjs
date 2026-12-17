@@ -212,6 +212,61 @@ let log='';server.stderr.on('data',v=>log+=v);
    }
    const direct=data=>JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],
     {env,cwd:root,input:JSON.stringify(data),encoding:'utf8'}));
+   if(process.argv.includes('--maintenance')){
+    const submit=(action,parameters,currentMode)=>{
+     const issued=Math.floor(Date.now()/1000);
+     const payload=Buffer.from(JSON.stringify({purpose:'signage.maintenance',actor:5,action,parameters,
+      issued,expires:issued+40,id:require('crypto').randomBytes(16).toString('hex'),server:2,
+      device:'1002',target:'a'.repeat(64),grant:'b'.repeat(32)})).toString('base64');
+     const {request}=direct({submit:payload,currentMode});
+     assert(request);
+     return {request,proof:()=>direct({payload}).signature};
+    };
+    const review=request=>p.evaluate(r=>window.fluxoReview(r),request);
+    const signal='1920x1080:60000';
+    const count=async()=>(await credentials())[0].signCount;
+    const before=await count();
+    for(const width of [390,820,1366]){
+     await p.setViewportSize({width,height:900});
+     for(const item of [submit('screenshot',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
+                        submit('display',{mode:signal,rotation:'2'},signal)]){
+      assert.equal(item.proof(),null);
+      assert.equal(await review(item.request),true);
+      assert.equal(item.proof().length,128);
+      assert.equal(await review(item.request),false);
+     }
+    }
+    assert.equal(await count(),before);
+    assert(cli('audit').includes('browser.proof'));
+    const shot=submit('screenshot',{});
+    const [,ref,tag]=shot.request.split('.');
+    const attempt=await p.evaluate(async ({base,ref,tag})=>{
+     const db=await new Promise(ok=>{const r=indexedDB.open('fluxo-approvals:'+base);r.onsuccess=()=>ok(r.result)});
+     const device=await new Promise(ok=>{const r=db.transaction('devices').objectStore('devices').get(5);r.onsuccess=()=>ok(r.result.id)});
+     db.close();
+     const post=data=>fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:5,device,...data})});
+     const begin=await post({op:'direct',ref,tag,step:'begin'});
+     const finish=await post({step:'finish',direct:ref,proof:'A'.repeat(86)});
+     return [begin.status,finish.status,(await post({step:'list'})).status];
+    },{base,ref,tag});
+    assert.deepEqual(attempt,[200,403,403]);
+    assert.equal(shot.proof(),null);
+    for(const item of [submit('display',{mode:signal,rotation:'1'},'auto'),submit('display',{mode:'auto'},'auto'),
+                       submit('display',{mode:'auto',rotation:'1',extra:true},'auto'),submit('reload',{})]){
+     assert.equal(await review(item.request.replace(item.request.split('.')[2],tag)),false);
+     const result=review(item.request);
+     await p.locator('#inline-decision[open]').waitFor();
+     assert.equal(item.proof(),null);
+     await p.click('#inline-proceed');
+     assert.equal(await result,true);
+     assert.equal(item.proof().length,128);
+    }
+    assert.equal(await count(),before+4);
+    assert.deepEqual(errors,[]);
+    assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
+    console.log('PASS trusted screenshot and rotation, no passkey, binding, replay, tag, management isolation and 4 step-ups');
+    return;
+   }
    let attempts=0,writes=0,request;
    await p.route(url+'block',async route=>{
     const req=route.request(),headers=req.headers();

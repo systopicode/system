@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Systopic\System\Approvals\Authority;
 use Systopic\System\Auth\DeviceName;
 use Systopic\System\Auth\LocalApprovals;
+use Systopic\System\Auth\ApprovalPolicy;
 use lbuchs\WebAuthn\WebAuthn;
 
 umask(0077);
@@ -122,8 +123,11 @@ try {
         if (!isset($localDirectory) || !$store) throw new DomainException();
         if ($v['step']==='begin') {
             $ref=$v['ref']??'';
-            if (!hash_equals(LocalApprovals::directTag($actor,$ref),$v['tag']??'')) throw new DomainException();
+            $browserOnly=hash_equals(LocalApprovals::directTag($actor,$ref,true),$v['tag']??'');
+            if (!$browserOnly && !hash_equals(LocalApprovals::directTag($actor,$ref),$v['tag']??'')) throw new DomainException();
             $order=json_decode($store->pendingBody($actor,$ref),true,12,JSON_THROW_ON_ERROR);
+            // The tag attests that the reported mode matched when the CMS queued this request.
+            if ($browserOnly && !ApprovalPolicy::routineMaintenance($order)) throw new DomainException();
         }
     } elseif (!$enrolling && $operation!=='open' &&
         (($_SESSION['access']??null)!==[$actor,$id] || time()>=($_SESSION['until']??0))) {
@@ -162,15 +166,23 @@ try {
             $options = $web->getGetArgs([binary($device['credential'])],120,true,true,true,true,true,'required');
         }
         $challenge = $web->getChallenge()->getBinaryString();
-        $_SESSION['request'] = [$actor,$id,$op,$ref,$challenge,time()+120,$choices];
+        $_SESSION['request'] = [$actor,$id,$op,$ref,$challenge,time()+120,$choices,$browserOnly??false];
         respond(['options'=>$options->publicKey] + ($op==='direct'
-            ? ['order'=>$order,'title'=>Authority::PERMISSIONS[$order['action']]] : []));
+            ? ['order'=>$order,'title'=>Authority::PERMISSIONS[$order['action']],'browserOnly'=>$browserOnly] : []));
     }
     $request=$_SESSION['request']??null;
     unset($_SESSION['request']);
     if (!$request || $v['step']!=='finish' || [$actor,$id]!==array_slice($request,0,2) || time()>=$request[5]) throw new DomainException();
     [,,$op,$ref,$challenge]=$request;
     if (($op==='direct' || isset($v['direct'])) && ($op!=='direct' || ($v['direct']??null)!==$ref)) throw new DomainException();
+    if ($op==='direct' && ($request[7]??false)===true) {
+        if (!ApprovalPolicy::allowsBrowserProof()) throw new DomainException();
+        $device=$store->device($actor,$id);
+        deviceProof($device['binding'],$v['proof'],$challenge);
+        $store->audit($actor,$id,'browser.proof',$ref,'ok');
+        $store->decide($actor,$id,'sign',$ref);
+        respond(['ok'=>true]);
+    }
     $client = binary($v['client']);
     $claims = json_decode($client,true,8,JSON_THROW_ON_ERROR);
     if ($claims['origin']!==$origin || ($claims['crossOrigin']??false)!==false || isset($claims['topOrigin'])) throw new DomainException();
