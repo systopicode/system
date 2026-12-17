@@ -131,7 +131,7 @@ try {
     } elseif (isset($v['activation']) || isset($v['ticket'])) throw new DomainException();
     elseif ($enrolling) $store->canEnroll($actor);
     else $store->allowed($actor);
-    $web = new WebAuthn('Fluxo',parse_url($origin,PHP_URL_HOST),['none'],true);
+    $web = new WebAuthn('fluxo',parse_url($origin,PHP_URL_HOST),['none'],true);
     if ($v['step']==='list') {
         $list = $store->listFor($actor,$id);
         if (isset($localDirectory, $list['people'])) {
@@ -152,7 +152,7 @@ try {
             $choices=LocalApprovals::loginChoices($actor,$v['offer']);
             $options=$web->getGetArgs(array_map('binary',array_keys($choices)),120,true,true,true,true,true,'required');
         } elseif ($op==='enroll') {
-            $options = $web->getCreateArgs(random_bytes(32),"Fluxo · $actor · $ref","Fluxo · $actor",120,true,'required',null);
+            $options = $web->getCreateArgs(random_bytes(32),"fluxo · $actor · $ref","fluxo · $actor",120,true,'required',null);
         } else {
             $device = $store->device($actor,$id);
             $options = $web->getGetArgs([binary($device['credential'])],120,true,true,true,true,true,'required');

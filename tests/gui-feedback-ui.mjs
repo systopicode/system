@@ -14,6 +14,14 @@ try {
  assert.equal(await page.evaluate(()=>cmsFeedback.hasChanges()),false,'temporary selection is not a persistent edit');
  await page.evaluate(()=>{const source=document.querySelector('#choice');const token=cmsFeedback.begin({event:{target:source,type:'change'}},'put');window.parameterVisible=token.visible;cmsFeedback.finish(token,true);});
  assert.equal(await page.evaluate(()=>parameterVisible),false,'session selection does not announce Saved');
+ await page.evaluate(()=>{
+  const button=document.querySelector('#execute');
+  const token=cmsFeedback.begin({event:{target:button,type:'submit'}},'put');
+  token.awaitingApproval=true;
+  cmsFeedback.finish(token,true);
+ });
+ assert.equal(await page.locator('#execute').getAttribute('data-save-state'),null);
+ assert(!/Saved|Done/.test(await page.locator('footer.cmsStatusbar .cmsSaveState').innerText()));
  await page.evaluate(()=>{const token=cmsFeedback.begin({event:{target:document.querySelector('#execute'),type:'submit'}},'put');window.actionVisible=token.visible;cmsFeedback.finish(token,true);});
  assert.equal(await page.evaluate(()=>actionVisible),true,'explicit action keeps Working/Done feedback');
  await page.evaluate(()=>{document.body.insertAdjacentHTML('beforeend','<button id="createCode" data-feedback="none">Create code</button>');const source=document.querySelector('#createCode'),token=cmsFeedback.begin({event:{target:source,element:source,type:'click'}},'put');window.codeVisible=token.visible;cmsFeedback.finish(token,true);});

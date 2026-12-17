@@ -169,6 +169,20 @@ final class Approval
         return LocalApprovals::prompt($request['actor'],$reply['id'],$request['purpose']==='system.action');
     }
 
+    public static function projectFingerprint(): ?string
+    {
+        if (LocalApprovals::setup()) return null;
+        $key = LocalApprovals::enabled() ? LocalApprovals::publicKey() : getenv('FLUXO_APPROVAL_PUBLIC_KEY');
+        return $key && preg_match('/^[0-9a-f]{64}$/D', $key) ? hash('sha256', hex2bin($key)) : null;
+    }
+
+    public static function decision(string $body): string
+    {
+        $reply = self::exchange(['read'=>hash('sha256',$body)]);
+        if (self::verifiedProof($body,$reply)) return 'approved';
+        return !empty($reply['declined']) ? 'declined' : 'pending';
+    }
+
     public static function proof(string $body): ?string
     {
         return self::verifiedProof($body,self::exchange(['read'=>hash('sha256',$body)]));

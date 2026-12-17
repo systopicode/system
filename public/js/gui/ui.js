@@ -397,6 +397,23 @@ document.addEventListener('click', function (event) {
     function status(next, text) { clearTimeout(timer); state = next; message = text; paint(); }
     function scopeFields(scope) { return [...dirty.keys()].filter(el => !scope || scope === el || scope.contains(el)); }
     const api = window.cmsFeedback = {
+        actionError(message, link) {
+            let messages=document.querySelector('[data-client-action-messages]');
+            if (!messages) {
+                messages=document.createElement('div');messages.className='cms message cmsActionMessages';
+                messages.dataset.systemMessages='';messages.dataset.clientActionMessages='';
+                messages.setAttribute('role','alert');document.body.append(messages);
+            }
+            const error=document.createElement('div');error.className='error';
+            const text=document.createElement('p');text.className='message';
+            text.textContent=message;
+            if (link) {
+                const anchor=document.createElement('a');
+                anchor.href=link.href;anchor.textContent=link.label;
+                text.append(' ',anchor);
+            }
+            error.append(text);messages.replaceChildren(error);
+        },
         begin(call, method) {
             const source = call.event?.target || call.event?.element;
             const form = source?.closest?.('form');
@@ -433,7 +450,7 @@ document.addEventListener('click', function (event) {
                 resumeNavigation();
                 return;
             }
-            if (token.actionButton) markField(currentField(token.actionButton), ok ? 'saved' : 'error');
+            if (token.actionButton) markField(currentField(token.actionButton), !ok ? 'error' : token.awaitingApproval ? '' : 'saved');
             if (!ok && document.querySelector('footer.cmsStatusbar') && !document.querySelector('.authCard')) {
                 const url = new URL(token.url || location.href);
                 // Store no payload, response body or authentication/query secrets.
@@ -480,16 +497,7 @@ document.addEventListener('click', function (event) {
                 if (live.matches('[data-on_blur]')) retryFields.add(live);
             });
             if (!ok && token.visible && (!token.serverError || ![...document.querySelectorAll('[data-system-messages] > .error')].some(el => !el.closest('[data-client-action-messages]') && el.getClientRects().length))) {
-                let messages=document.querySelector('[data-client-action-messages]');
-                if (!messages) {
-                    messages=document.createElement('div');messages.className='cms message cmsActionMessages';
-                    messages.dataset.systemMessages='';messages.dataset.clientActionMessages='';
-                    messages.setAttribute('role','alert');document.body.append(messages);
-                }
-                const error=document.createElement('div');error.className='error';
-                const text=document.createElement('p');text.className='message';
-                text.textContent=navigator.onLine?'The action could not be completed. Your changes have not been confirmed. Please try again.':'Offline. Your changes could not be saved. Reconnect and try again.';
-                error.append(text);messages.replaceChildren(error);
+                api.actionError(navigator.onLine?'The action could not be completed. Your changes have not been confirmed. Please try again.':'Offline. Your changes could not be saved. Reconnect and try again.');
             }
             if (!ok && token.visible && navigation) navigation.failed = true;
             if (!ok && token.visible) status('error', token.fields.length ? 'Not saved. Check the field or try again.' : 'Action failed. See the message for details.');
@@ -503,7 +511,7 @@ document.addEventListener('click', function (event) {
             else if (![...pending].some(t => t.visible)) {
                 if (dirty.size) { statusBox = [...dirty.keys()].at(-1)?.closest('.cmslightbox') || null; status('changed', 'Unsaved changes'); }
                 else if (state !== 'error' || token.visible) {
-                    status('saved', token.visible ? (token.fields.length ? 'Saved' : 'Done') : '');
+                    status('saved', token.visible && !token.awaitingApproval ? (token.fields.length ? 'Saved' : 'Done') : '');
                     timer = setTimeout(() => status('', ''), 2500);
                 }
             }
@@ -995,3 +1003,18 @@ document.addEventListener('submit', function (event) {
         window.requestDeviceOffer(event.target).catch(function () {});
     }
 }, true);
+
+// Refresh only the read-only region. Leave unsaved form fields intact.
+if (!customElements.get('cms-live-status')) customElements.define('cms-live-status', class extends HTMLElement {
+    connectedCallback() {
+        this.disconnectedCallback();
+        this.timer = setInterval(() => {
+            if (document.hidden || !navigator.onLine || !this.getClientRects().length ||
+                this.querySelector('[role=status]')?.contains(document.activeElement) ||
+                document.querySelector('dialog[open]') || window.sys?.core?.server?.inFlight) return;
+            this.querySelector(':scope > button[data-on_click="publicationStatus"][data-feedback="none"]')?.click();
+        }, 10000);
+    }
+
+    disconnectedCallback() { clearInterval(this.timer); }
+});

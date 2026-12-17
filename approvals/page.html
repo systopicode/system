@@ -27,12 +27,12 @@
 </div></section>
 <dialog class="cms cmslightbox" data-size="2" id="decision" aria-labelledby="decisionTitle"><section class="widget">
 <header><h1 id="decisionTitle"></h1></header>
-<main><form id="decisionForm" method="dialog">
+<main><form id="decisionForm" class="fieldGrid is-stack" method="dialog">
 <p id="decisionBody"></p><pre id="decisionInfo" class="backupLog"></pre>
 <div id="compare"><label class="field"><span>Last 8 characters</span><input type="text" id="suffix" maxlength="8" required pattern="[A-Fa-f0-9]{8}" spellcheck="false" autocapitalize="off" autocomplete="off"></label></div>
 </form></main>
-<footer class="buttons"><button class="button secondary" id="cancel" type="button">Cancel</button>
-<button class="button submit" id="proceed" form="decisionForm" value="ok">Verify with passkey</button></footer>
+<footer class="buttons"><button class="button secondary" id="cancel" type="button"><i class="cmsIcon cmsIcon-xmark" aria-hidden="true"></i><span>Cancel</span></button>
+<button class="button submit" id="proceed" form="decisionForm" value="ok"><i class="cmsIcon cmsIcon-shield-check" aria-hidden="true"></i><span>Verify with passkey</span></button></footer>
 </section></dialog>
 <div id="session" class="passkeys" hidden>
     <div class="userDevice" id="empty" hidden>

@@ -6,13 +6,13 @@ const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),
 function wait(req){return new Promise((ok,fail)=>{req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error)})}
 function summary(task,actor){
  const lines=[task.purpose==='system.action'?'CMS · Account '+actor:'Signage · Account '+actor];
-  if(task.server)lines.push('SERVER · '+task.server);
+  if(task.server)lines.push('SERVER · '+(task.serverName?task.serverName+' (#'+task.server+')':'#'+task.server));
   if(task.device)lines.push('PLAYER · fluxo-'+task.device);
   if(task.version)lines.push('Version · '+task.version);
   for(const [field,value] of Object.entries(task)){
-   if(['server','device','version','actor','purpose','action','id','expires','issued','grant'].includes(field))continue;
+   if(['server','serverName','device','version','actor','purpose','action','id','expires','issued','grant'].includes(field))continue;
    if(field==='target' && typeof value==='string'){
-    lines.push('Target fingerprint · '+value.slice(0,12)+'…');continue;
+    lines.push('Target fingerprint · '+value);continue;
    }
    if(field==='parameters' && JSON.stringify(value)==='{}')continue;
    if(field==='target' && value && typeof value==='object'){
@@ -20,7 +20,7 @@ function summary(task,actor){
      if(k==='revision')continue;
      lines.push(k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())+' · '+(typeof v==='string'?v:JSON.stringify(v)));
     }
-   }else lines.push(field+' · '+JSON.stringify(value));
+   }else lines.push(field+' · '+(typeof value==='string'?value:JSON.stringify(value)));
   }
  return lines.join('\n');
 }
@@ -72,25 +72,49 @@ export async function review(actor,ref,tag){
  if(!template.ok)throw Error();
  const dialog=new DOMParser().parseFromString(await template.text(),'text/html').querySelector('#decision');
  const el=id=>dialog.querySelector('#'+id);
- const pairing=order.action==='signage.manage'&&order.target?.change==='Create connection link';
+ const target=order.purpose==='system.action'?order.target:{};
+ const managing=['signage.manage','signage.remove'].includes(order.action);
+ const pairing=managing&&target.change==='Create connection link';
+ const publishing=order.purpose==='signage.publication';
+ dialog.dataset.size='1';
+ el('decisionTitle').textContent=pairing?'Get connection link':managing&&target.change?target.change:title;
+ const details=document.createElement('div');
+ details.id='decisionInfo';
+ details.className='fieldGrid is-stack';
+ const field=(label,value)=>{
+  const row=document.createElement('div'),key=document.createElement('span'),text=document.createElement('bdi');
+  row.className='field';key.textContent=label;text.textContent=value;
+  row.append(key,text);details.append(row);
+ };
+ const context=document.createElement('p');
+ context.className='cmsHint';
+ context.textContent=location.hostname+' · Account '+actor;
  if(pairing){
-  dialog.dataset.size='1';
-  const name=document.createElement('bdi');
-  name.textContent=order.target.serverName;
-  const server=document.createElement('strong');
-  server.append(name);
-  el('decisionTitle').textContent='Get connection link';
-  el('decisionBody').replaceChildren('Create a one-time link for ',server,'?');
-  const scope=document.createElement('p');
-  scope.id='decisionInfo';
-  scope.className='cmsHint';
-  scope.textContent=location.hostname+' · Account '+actor+' · SERVER ID '+order.target.serverId;
-  el('decisionInfo').replaceWith(scope);
+  const name=document.createElement('strong');
+  name.textContent=target.serverName;
+  el('decisionBody').replaceChildren('Create a one-time link for ',name,'?');
+  context.textContent+=' · SERVER ID '+target.serverId;
  }else{
-  el('decisionTitle').textContent=title;
-  el('decisionBody').textContent='Check the details before approving this action.';
-  el('decisionInfo').textContent=summary(order,actor);
+  el('decisionBody').textContent=publishing
+   ? order.action==='publish'?'This updates all assigned screens on this SERVER. Check the version and SERVER in Signage → Devices.':'Send this version to the SERVER without switching playback.'
+   : managing&&target.playerName?'Compare the PLAYER name and device ID with the list in Server Config → Players. This adds the PLAYER to Signage.'
+   : managing?'Compare the device details with Signage → Devices. Cancel if you did not request this change.'
+   :'Check the request against the change you made in the CMS. Cancel if you did not request it.';
+  const technical=[];
+  for(const line of summary(order,actor).split('\n').slice(1)){
+   const [label,...rest]=line.split(' · '),value=rest.join(' · ');
+   if(!value||label==='Change'&&managing)continue;
+   if(/fingerprint|hash/i.test(label)||/^[a-f0-9]{64}$/.test(value)){technical.push(line);continue}
+   field(({'Server Name':'SERVER','Player Name':'PLAYER',Device:'Device ID'})[label]||label,value);
+  }
+  if(technical.length){
+   const more=document.createElement('details'),caption=document.createElement('summary'),text=document.createElement('p');
+   more.className='cmsBox';caption.textContent='Technical details';text.className='cmsBoxBody';text.style.overflowWrap='anywhere';
+   text.textContent=technical.join(' · ');more.append(caption,text);details.append(more);
+  }
  }
+ details.append(context);
+ el('decisionInfo').replaceWith(details);
  el('compare').hidden=el('suffix').disabled=true;
  dialog.dataset.feedback='none';
  for(const item of dialog.querySelectorAll('[id]'))item.id='inline-'+item.id;
@@ -146,7 +170,7 @@ function report(message){
 }
 function closeDecision(){
  if($('decision').open)$('decision').close();
- $('suffix').value='';$('decisionInfo').textContent='';$('decisionTitle').textContent='';$('proceed').textContent='';
+ $('suffix').value='';$('decisionInfo').textContent='';$('decisionTitle').textContent='';$('proceed').querySelector('span').textContent='';
 }
 function lockView(){
  clearTimeout(timer);clearTimeout(deadline);closeDecision();
@@ -165,7 +189,7 @@ function decide(title,explanation,info,verify,fn){
  $('decisionBody').textContent=explanation;
  $('decisionInfo').textContent=info;
  $('compare').hidden=!verify;$('suffix').disabled=!verify;$('suffix').value='';
- $('proceed').textContent=verify?'Verify with passkey':title;
+ $('proceed').querySelector('span').textContent=verify?'Verify with passkey':title;
  $('cancel').onclick=closeDecision;
  d.querySelector('form').onsubmit=e=>{
   e.preventDefault();

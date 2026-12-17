@@ -441,6 +441,10 @@ final class Authority
             if (!is_int($order['server']??null) || $order['server']<1 || !$hex($order['target']??null)) throw new DomainException();
             if ($purpose==='signage.publication') {
                 array_push($fields,'version','contentHash');
+                if (array_key_exists('serverName',$order)) {
+                    if (!is_string($order['serverName']) || mb_strlen($order['serverName'])>64) throw new DomainException();
+                    $fields[]='serverName';
+                }
                 if (!in_array($action,['publish','deliver'],true) || !is_int($order['version']??null)
                     || $order['version']<1 || !$hex($order['contentHash']??null)) throw new DomainException();
             } else {

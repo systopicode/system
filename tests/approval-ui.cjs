@@ -137,6 +137,13 @@ let log='';server.stderr.on('data',v=>log+=v);
     await p.goto(area);
     await p.evaluate(()=>window.$=()=>({keydown(){}}));
     await p.addScriptTag({path:'public/js/gui/ui.js'});
+    const bad='5.'+'0'.repeat(64)+'.'+'1'.repeat(64)+'.retry';
+    assert.equal(await p.evaluate(value=>window.fluxoReview(value),bad),false);
+    const alert=p.locator('[data-client-action-messages] > .error');
+    await alert.waitFor();
+    assert.match(await alert.innerText(),/Could not confirm approval/);
+    assert.match(await alert.locator('a').getAttribute('href'),/admin\/user\/security\/#approvals/);
+    await p.screenshot({path:root+'/error.png'});
    }
    await p.evaluate(()=>{
     window.sys={core:{},http:{path2pathStr:()=>'',diffUrl:url=>url}};
@@ -239,10 +246,28 @@ let log='';server.stderr.on('data',v=>log+=v);
    assert.equal(direct({direct:8,retry:request.split('.')[1]}).allowed,false);
    assert.equal(await p.evaluate(request=>window.fluxoReview(request),request),false);
    assert(cli('audit').includes('cms.users.blockUser'));
-   const queuedBody=Buffer.from(JSON.stringify({purpose:'signage.publication',actor:5,action:'publish',
-    id:'9'.repeat(32),server:2,target:'e'.repeat(64),version:4,contentHash:'a'.repeat(64),
-    issued:Math.floor(Date.now()/1000),expires:Math.floor(Date.now()/1000)+118})).toString('base64');
-   const queued=direct({submit:queuedBody});
+   const sample=direct({submit:Buffer.from(JSON.stringify({purpose:'system.action',actor:5,action:'signage.manage',
+    target:{change:'Add a verified PLAYER',serverName:'fluxo-1001 (#2)',playerName:'Insel 02',device:'fluxo-1002',revision:'a'.repeat(64)},
+    id:'8'.repeat(32),issued:Math.floor(Date.now()/1000),expires:Math.floor(Date.now()/1000)+118})).toString('base64')});
+   for (const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    await p.evaluate(request=>{window.fluxoReview(request.replace('.queued','.retry'))},sample.request);
+    const dialog=p.locator('#inline-decision[open]');
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(),/Server Config/);
+    assert.match(await dialog.innerText(),/fluxo-1002/);
+    assert(!/revision|aaaaaaa|addManagedPlayer/.test(await dialog.innerText()));
+    assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.screenshot({path:root+'/player'+width+'.png'});
+    await p.click(width===1366?'#inline-proceed':'#inline-cancel');
+    await dialog.waitFor({state:'detached'});
+   }
+   const publication=op=>JSON.parse(cp.execFileSync('php',[require('path').resolve('../signage/server/tests/publication-fixture.php'),op],
+    {env,cwd:root,encoding:'utf8'}));
+   const queued=publication('request');
+   assert.equal(queued.status,'pending');
+   assert.equal(queued.activate,null);
+   assert.equal(queued.deliver,null);
    let sent=0;
    await p.route(url+'deliver',async route=>{
     sent++;
@@ -250,10 +275,23 @@ let log='';server.stderr.on('data',v=>log+=v);
    });
    await p.evaluate(()=>{new sys.core.server.call({method:'put'}).send({path:[],action:'deliver'})});
    await p.locator('#inline-decision[open]').waitFor();
-   assert.match(await p.innerText('#inline-decision'),/Version · 4/);
+   assert.match(await p.innerText('#inline-decision'),/Version\s+4/);
+   assert.equal(await p.locator('#inline-decision footer button i').count(),2);
+   assert.match(await p.innerText('#inline-decision'),/fluxo-1001/);
+   await p.screenshot({path:root+'/publish.png'});
    await p.click('#inline-proceed');
    await p.locator('#inline-decision').waitFor({state:'detached'});
-   assert.equal(direct({payload:queuedBody}).signature.length,128);
+   const approved=publication('read');
+   assert.equal(approved.status,'approved');
+   assert.equal(approved.proof.length,128);
+   assert.equal(approved.activate,4);
+   assert.equal(approved.deliver,4);
+   for(const failure of ['wrong-key','changed']){
+    const refused=publication(failure);
+    assert.equal(refused.proof,null);
+    assert.equal(refused.activate,null);
+    assert.equal(refused.deliver,null);
+   }
    assert.equal(sent,1);
    login.pem=login.pem.replace('MFk','AAk');
    await profile();

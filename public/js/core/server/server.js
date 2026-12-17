@@ -506,6 +506,7 @@ sys.core.server.call = function (data) {
                     if (review && !retriedApproval && window.fluxoReview) {
                         if (review.endsWith('.queued')) {
                             // Signage already queued the order. Repeating it would create another version.
+                            if (feedbackToken) feedbackToken.awaitingApproval = true;
                             window.fluxoReview(review);
                         } else if (review.endsWith('.retry')) {
                             reviewing = true;

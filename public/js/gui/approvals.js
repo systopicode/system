@@ -24,18 +24,21 @@ window.fluxoReview = async function (request) {
     const admin = path.lastIndexOf('/admin/');
     if (admin < 0 || !/^[1-9]\d*\.[a-f0-9]{64}\.[a-f0-9]{64}\.(retry|queued)$/.test(request)) return false;
     const [actor, ref, tag, mode] = request.split('.');
+    const security = {href:path.slice(0,admin)+'/admin/user/security/#approvals',label:'Open Sign-in & Security'};
     window.cmsFeedback?.notice('');
+    document.querySelector('[data-client-action-messages]')?.replaceChildren();
     try {
         const module = await import(location.origin + path.slice(0, admin) + '/fluxo-approvals/devices.js');
         if (await module.review(Number(actor), ref, tag)) {
             if (mode === 'queued') window.cmsFeedback?.notice('Approved. Check delivery in Signage.');
             return true;
         }
-        if (mode === 'queued') window.cmsFeedback?.notice('Not approved. The request will expire automatically.');
+        if (mode === 'queued') window.cmsFeedback?.actionError?.('No approval given. The request expires automatically.', security);
     } catch (error) {
-        window.cmsFeedback?.notice(error.name === 'TimeoutError' ? 'Approval expired. Request the action again.'
+        const message = error.name === 'TimeoutError' ? 'Approval expired. Request the action again.'
             : error.name === 'NotAllowedError' ? 'Passkey cancelled. Nothing approved.'
-            : 'Could not approve. Check this browser under Profile → Sign-in & Security.');
+            : 'Could not confirm approval. Check this browser and pending requests before trying again.';
+        window.cmsFeedback?.actionError?.(message, security);
     }
     return false;
 };
