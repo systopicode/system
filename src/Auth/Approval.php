@@ -34,9 +34,21 @@ final class Approval
         return LocalApprovals::enabled() || getenv('FLUXO_APPROVAL_ORIGIN')!==false || getenv('FLUXO_APPROVAL_REQUIRED')==='1';
     }
 
+    private static function setupMessage(): string
+    {
+        return self::link()
+            ? 'Approvals are not set up yet. Open Profile → Sign-in & Security → Set up approvals. This action was blocked.'
+            : 'Approvals are not set up yet. Ask the person responsible for installation. This action was blocked.';
+    }
+
     public static function confirmed(string $action, array $target): bool
     {
         if (!self::required()) return true;
+        if (LocalApprovals::setup()) {
+            unset($_SESSION['fluxoApprovals']);
+            \message::error(self::setupMessage());
+            return false;
+        }
         try {
             if (session_status() !== PHP_SESSION_ACTIVE || !self::link()) {
                 unset($_SESSION['fluxoApprovals']);
@@ -75,7 +87,7 @@ final class Approval
                 self::submit($body);
                 $_SESSION['fluxoApprovals'][$hash] = ['expires'=>$now+120,'body'=>$body];
             }
-            \message::info('Confirm under Profile → Security → Manage approvals, then repeat this action within two minutes.');
+            \message::info('Confirm under Profile → Sign-in & Security → Manage approvals, then repeat this action within two minutes.');
         } catch (\RuntimeException|\JsonException) {
             \message::error('This action requires an authorised device and an available approval service.');
         }
@@ -84,6 +96,7 @@ final class Approval
 
     public static function submit(string $body): void
     {
+        if (LocalApprovals::setup()) throw new \RuntimeException(self::setupMessage());
         $request = json_decode($body,true,16,JSON_THROW_ON_ERROR);
         if (!self::link() || ($request['actor'] ?? null) !== Session::id()) {
             throw new \RuntimeException('Approval unavailable for this account.');

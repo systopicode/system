@@ -4,7 +4,7 @@ namespace Systopic\System\Auth {
     class Session {
         public static array $groups=[7];
         public static function current(): object {
-            return (object)['id'=>5,'isActive'=>true,'recovery'=>false,'writeGroupIds'=>self::$groups];
+            return (object)['id'=>5,'user'=>(object)['email'=>'admin@example.test'],'isActive'=>true,'recovery'=>false,'writeGroupIds'=>self::$groups];
         }
         public static function id(): int { return 5; }
         public static function hasRole(string $role): bool { return false; }
@@ -28,7 +28,7 @@ namespace Systopic\System\Auth {
 namespace {
     use Systopic\System\Auth\Approval;
     use Systopic\System\Auth\Session;
-    class message { public static function info($text){} public static function error($text){} }
+    class message { public static string $last; public static function info($text){} public static function error($text){self::$last=$text;} }
     require __DIR__.'/bootstrap.php';
     session_start();
     $submitted=$proofs=[];
@@ -70,12 +70,35 @@ namespace {
     $root=sys_get_temp_dir().'/approval-missing-'.bin2hex(random_bytes(6));
     mkdir($root.'/config',0700,true);
     try {
+        $config=$root.'/config/approvals.setup.json';
+        $settings=['url'=>'https://example.test/fluxo-approvals/','actor'=>5,'email'=>'admin@example.test',
+            'expires'=>time()+600,'digest'=>hash('sha256',random_bytes(32))];
+        file_put_contents($config,json_encode($settings));
+        \Systopic\System\Auth\LocalApprovals::boot($root);
+        check('first browser still pending',Approval::required() && str_contains((string)Approval::link(),'/setup/'));
+        foreach (['signage.manage'=>['change'=>'createPairingLink'],'signage.command'=>['action'=>'reload'],'pages.publish'=>['page'=>12]] as $action=>$target) {
+            check('no setup blocks '.$action,!Approval::confirmed($action,$target) && str_contains(message::$last,'Set up approvals'));
+        }
+        check('no approval queued during setup',!isset($_SESSION['fluxoApprovals']));
+        foreach (['signage.publication','signage.maintenance'] as $purpose) {
+            rejects('no setup blocks '.$purpose,fn()=>Approval::submit(json_encode(['purpose'=>$purpose,'actor'=>5])));
+        }
+        check('no implicit activation',!file_exists($root.'/.authority.approvals'));
+        Session::$groups=[];
+        check('no setup invitation for unrelated account',!Approval::confirmed('signage.manage',[]) && !str_contains(message::$last,'Set up approvals'));
+        Session::$groups=[7];
+        $settings['expires']=time()-1;
+        file_put_contents($config,json_encode($settings));
+        \Systopic\System\Auth\LocalApprovals::boot($root);
+        check('expired setup stays locked',Approval::required() && !Approval::link() && !Approval::confirmed('signage.manage',[]));
+        unlink($config);
         touch($root.'/config/approvals.required');
         \Systopic\System\Auth\LocalApprovals::boot($root);
         check('missing project keys block actions',Approval::required() && !Approval::link() &&
             !Approval::confirmed('pages.publish',['page'=>12]));
     } finally {
-        unlink($root.'/config/approvals.required');
+        if (is_file($config)) unlink($config);
+        if (is_file($root.'/config/approvals.required')) unlink($root.'/config/approvals.required');
         rmdir($root.'/config');
         rmdir($root);
     }
