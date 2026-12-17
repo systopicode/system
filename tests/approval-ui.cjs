@@ -231,7 +231,7 @@ let log='';server.stderr.on('data',v=>log+=v);
      await p.setViewportSize({width,height:900});
      for(const item of [submit('screenshot',{}),submit('scrollOn',{}),submit('scrollOff',{}),
                         submit('pointerOn',{}),submit('pointerOff',{}),
-                        submit('startDemo',{}),submit('endDemo',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
+                        submit('startDemo',{}),submit('endDemo',{}),submit('play',{}),submit('reload',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
                         submit('display',{mode:signal,rotation:'2'},signal)]){
       assert.equal(item.proof(),null);
       assert.equal(await review(item.request),true);
@@ -255,7 +255,7 @@ let log='';server.stderr.on('data',v=>log+=v);
     assert.deepEqual(attempt,[200,403,403]);
     assert.equal(shot.proof(),null);
     for(const item of [submit('display',{mode:signal,rotation:'1'},'auto'),submit('display',{mode:'auto'},'auto'),
-                       submit('display',{mode:'auto',rotation:'1',extra:true},'auto'),submit('reload',{})]){
+                       submit('display',{mode:'auto',rotation:'1',extra:true},'auto'),submit('label',{name:'Screen'})]){
      assert.equal(await review(item.request.replace(item.request.split('.')[2],tag)),false);
      const result=review(item.request);
      await p.locator('#inline-decision[open]').waitFor();
