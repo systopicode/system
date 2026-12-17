@@ -21,10 +21,21 @@
     <p class="cmsHint" id="nextStep" aria-live="polite">Create a passkey with your fingerprint, face or device PIN when prompted.</p>
 </div>
 </div></section>
-<section id="access" hidden><div class="fieldGrid is-stack">
-<h3 id="name"></h3>
-<p id="reference"></p><p id="countdown" hidden></p>
-</div></section>
+<section id="access" hidden>
+    <div class="cmsBoxActions">
+        <h3 id="name"></h3>
+        <span class="logPill is-warn" id="indicator" role="status" hidden></span>
+    </div>
+    <p id="reference" class="cmsHint"></p>
+    <div id="comparison" hidden>
+        <div class="cmsBoxActions cmsHint">
+            <span>Browser ID</span>
+            <span id="countdown" role="timer"></span>
+        </div>
+        <strong id="browserCode" dir="ltr"></strong>
+    </div>
+    <p id="statusHint" role="status" class="cmsHint" hidden></p>
+</section>
 <dialog class="cms cmslightbox" data-size="compact" id="decision" aria-labelledby="decisionTitle"><section class="widget">
 <header>
     <h1 id="decisionTitle"></h1>
@@ -91,7 +102,8 @@
 </main>
 <footer id="actions" hidden>
     <small class="left" id="remaining" hidden></small>
-    <button class="button secondary" type="button" id="retry" hidden>Start over</button>
+    <button class="button secondary" type="button" id="retry" hidden><i class="cmsIcon cmsIcon-arrows-rotate" aria-hidden="true"></i>Start over</button>
+    <button class="button secondary" type="button" id="checkStatus" hidden><i class="cmsIcon cmsIcon-arrows-rotate" aria-hidden="true"></i>Check status</button>
     <button class="button submit" type="button" id="register" hidden><i class="cmsIcon cmsIcon-shield-check" aria-hidden="true"></i><span id="registerLabel">Register this browser</span></button>
     <button class="button submit" type="button" id="unlock" hidden><i class="cmsIcon cmsIcon-lock-open" aria-hidden="true"></i>Open approvals</button>
     <button class="button secondary" type="button" id="lock" hidden><i class="cmsIcon cmsIcon-lock" aria-hidden="true"></i>Lock approvals</button>

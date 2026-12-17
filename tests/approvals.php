@@ -76,10 +76,17 @@ try {
     rejects('no second bootstrap',fn()=>$store->decide(5,'office','approve',$b));
     rejects('no self approval',fn()=>$store->decide(5,$b,'approve',$b));
     rejects('no cross account',fn()=>$store->decide(4,$a,'approve',$b));
+    $hasPending = static fn()=> $store->browserStatus(5,$a,static function($key) {
+        if ($key!=='local1') throw new DomainException();
+    });
+    check('pending browser flag only',$hasPending()===['pending'=>true]);
+    check('waiting browser sees only own timer',array_keys($store->browserStatus(5,$b,static fn()=>null))===['remaining']);
+    rejects('wrong account status',fn()=>$store->browserStatus(7,$a,static fn()=>null));
     $shown=array_column($store->listFor(5,$a)['devices'],'id');
     check('pending identifier is truncated server-side',in_array(substr($b,0,24),$shown,true) && !in_array($b,$shown,true));
     rejects('partial identifier cannot approve',fn()=>$store->decide(5,$a,'approve',substr($b,0,24)));
     $store->decide(5,$a,'approve',$b);
+    check('no pending flag after approval',$hasPending()===['pending'=>false]);
     $sync=$store->enroll(5,'phone','credential1','test','local3');
     rejects('synced credential still needs approval',fn()=>$store->device(5,$sync));
     rejects('changed key for existing credential',fn()=>$store->enroll(5,'new','credential1','other','local4'));
@@ -96,6 +103,7 @@ try {
     $sample=$command(5);
     $body=json_encode($sample,JSON_THROW_ON_ERROR);
     $ref=$store->request($body);
+    check('unconfirmed action flag',$hasPending()===['pending'=>true]);
     foreach ([
         'invalid lifetime'=>['expires'=>$sample['issued']+41],
         'already expired'=>['expires'=>time()-1],
@@ -145,9 +153,16 @@ try {
     rejects('no self invitation',fn()=>$store->decide(5,$a,'invite',str_replace('7','5',$invite)));
     rejects('no escalation',fn()=>$store->decide(5,$a,'invite',str_replace('reload','publish',$invite)));
     $store->decide(5,$a,'invite',$invite);
+    check('unused invitation has no alert',$hasPending()===['pending'=>false]);
     $inviteId=$store->listFor(5,$a)['people'][0]['id'];
     rejects('pending cannot sign',fn()=>$store->allowed(7,'reload'));
     $d=$store->enroll(7,'test','cred7','test','bind7');
+    check('submitted invitation alerts managers',$hasPending()===['pending'=>true]);
+    file_put_contents($dir.'/rights.json','{"5":["trust.manage"]}');
+    $store->signRights();
+    check('no alert outside delegated rights',$hasPending()===['pending'=>false]);
+    file_put_contents($dir.'/rights.json','{"5":["trust.manage","reload"]}');
+    $store->signRights();
     check('invite masks comparison digits', $store->listFor(5,$a)['people'][0]['devices'][0]['id']===substr($d,0,24));
     $other=$store->enroll(7,'other','cred8','test','bind8');
     rejects('office cannot bypass invitation',fn()=>$store->decide(7,'office','approve',$d));
@@ -157,6 +172,7 @@ try {
     rejects('single use invite',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$d));
     rejects('limited rights',fn()=>$store->allowed(7,'publish'));
     $ref=$store->request(json_encode($command(7)));
+    check('other account action is private',$hasPending()===['pending'=>false]);
     $store->decide(7,$d,'sign',$ref);
     check('delegated signature',(bool)$store->signature($ref));
     $store->decide(5,$a,'withdraw',$inviteId);

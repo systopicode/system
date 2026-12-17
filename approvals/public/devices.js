@@ -235,7 +235,6 @@ async function post(data){
   if(data.step==='list')throw Error('Access ended. Open approvals again or ask a trusted person to check this browser.');
   if(data.offer)throw Error('Reopen Security to refresh your sign-in passkeys and check your invitation.');
   if(data.op==='enroll')throw Error('Registration unavailable. Ask a trusted person to check your invitation and account ID.');
-  if(data.op==='open'&&local.pending)throw Error('This browser is waiting for approval. Ask a trusted person to verify the ID below.');
   throw Error('Could not confirm. Check the browser ID, permissions and time remaining.');
  }
  return r.json();
@@ -284,12 +283,76 @@ async function confirmAction(op,ref=''){
   deadline=setTimeout(()=>{show();notice('Session ended. Open approvals again to continue.');},295000);
  }
 }
-function show(){
+let checking=false;
+function statusHint(text=''){
+ $('statusHint').hidden=!text;
+ $('statusHint').textContent=text;
+}
+function indicator(text=''){
+ $('indicator').hidden=!text;
+ $('indicator').textContent=text;
+}
+function comparisonPrefix(id){
+ return id.match(/.{8}/g).join(' ')+' …';
+}
+function remaining(){
+ const seconds=Math.max(0,Math.ceil((local.pending-Date.now())/1000));
+ $('countdown').textContent='Expires in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ if(!seconds){
+  clearInterval(referenceTimer);
+  statusHint();
+  $('retry').hidden=false;
+  $('comparison').hidden=true;
+  $('browserCode').replaceChildren();
+  indicator('ID expired');
+  $('reference').textContent='Check whether this browser was approved before the ID expired. If it wasn’t, start over.';
+ }
+}
+async function checkStatus(manual=false){
+ if(disposed||checking||!local||$('access').hidden||(fixed&&!local.pending))return;
+ checking=true;
+ $('retry').disabled=$('checkStatus').disabled=true;
+ const browser=local;
+ try{
+  const {challenge}=await post({step:'status'});
+  const proof=await browserProof(browser.key,new TextEncoder().encode('fluxo-approval-status-v1\n'+challenge));
+  const result=await post({step:'status',challenge,proof});
+  if(disposed||browser!==local||$('access').hidden)return;
+  statusHint();
+  if(typeof result.pending==='boolean'){
+   if(browser.pending){
+    await wait(store().put({...browser,pending:0},actor));
+    browser.pending=0;
+    if(disposed||browser!==local||$('access').hidden)return;
+    show(false);
+    notice('Browser approved. You can now open approvals.',true);
+   }
+   if(!fixed)indicator(result.pending?'Pending approvals':'');
+  }else if(browser.pending&&Number.isInteger(result.remaining)){
+   browser.pending=Math.min(browser.pending,Date.now()+result.remaining*1000);
+   remaining();
+   if(manual)statusHint(result.remaining?'Still waiting for approval.':'This ID has expired. Start over to request a new one.');
+  }
+ }catch{
+  if(!disposed&&browser===local&&!$('access').hidden){
+   if(!browser.pending)indicator();
+   statusHint(browser.pending?'Could not check the approval status. Try again.':'Status unavailable. Open approvals to check for requests.');
+  }
+ }finally{
+  checking=false;
+  $('retry').disabled=$('checkStatus').disabled=false;
+ }
+}
+function show(check=true){
  lockView();clearInterval(referenceTimer);
  $('actions').hidden=false;
  $('new').hidden=$('register').hidden=!!local;
- $('access').hidden=$('unlock').hidden=!local;
+ $('access').hidden=!local;
+ $('unlock').hidden=!local||!!local.pending;
+ $('checkStatus').hidden=$('comparison').hidden=!local?.pending;
+ $('browserCode').replaceChildren();
  $('retry').hidden=true;
+ indicator();statusHint();
  if(fixed){
   $('account').hidden=true;
   if(!local){
@@ -300,25 +363,18 @@ function show(){
  }
  if(!local)return;
  $('name').textContent=local.label;
- $('reference').textContent=local.pending?'Compare this ID with your approver. Once approved, open approvals.':'Use your passkey to review requests.';
- $('countdown').hidden=!local.pending;
- if(!local.pending){
-  if(fixed)$('reference').textContent='Use your passkey to review this person’s access or create an invitation.';
-  return;
- }
- const code=document.createElement('strong');code.textContent=local.id;
- $('reference').append(' ',code);
- function remaining(){
-  const seconds=Math.max(0,Math.ceil((local.pending-Date.now())/1000));
-  $('countdown').textContent=seconds?'ID valid for '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):
-    'Time is up. If approved, open approvals. Otherwise start over.';
-  if(!seconds){
-   clearInterval(referenceTimer);
-   $('retry').hidden=false;code.hidden=true;
-   $('reference').firstChild.textContent='The comparison window has closed.';
+ if(local.pending){
+  indicator('Waiting for approval');
+  $('reference').textContent='Open approvals in a trusted browser or ask your approver. Compare the ID and enter the last 8 characters there.';
+  for(const half of local.id.match(/.{16}/g)){
+   const pair=item($('browserCode'),'span','');
+   for(const group of half.match(/.{8}/g))item(pair,'span','',group);
   }
+  referenceTimer=setInterval(remaining,1000);remaining();
+ }else{
+  $('reference').textContent=fixed?'Use your passkey to review this person’s access or create an invitation.':'Use your passkey to review requests and manage trusted browsers.';
  }
- referenceTimer=setInterval(remaining,1000);remaining();
+ if(check)checkStatus();
 }
 function item(parent,tag,style,text){
  const node=document.createElement(tag);
@@ -529,7 +585,7 @@ function management(people,delegable,access){
   row('people',p.email,info,actions);
   if(!manageable)continue;
   for(const device of p.devices||[]){
-   row('people',p.email+' · '+device.label,device.id+'…',
+   row('people',p.email+' · '+device.label,comparisonPrefix(device.id),
        [['Verify and approve','accept',p.id+'/'+device.id]]);
   }
  }
@@ -554,8 +610,9 @@ async function refresh(){
  for(const [id,title] of Object.entries(labels)){titles.set(id,title);permissionNames.set(id,title)}
  const focused=document.activeElement.dataset.key;
  management(people,delegable,tag?{directory:tag,until:expires}:null);
- $('account').hidden=!!fixed||!requests.length;
- $('empty').hidden=!!fixed||!!requests.length;
+ const reviewing=!!requests.length||devices.some(d=>d.status==='pending')||!!$('people').querySelector('[data-key^="accept-"]');
+ $('account').hidden=!!fixed||!reviewing;
+ $('empty').hidden=!!fixed||reviewing;
  $('pending').hidden=!!fixed||!requests.length;
  $('browsers').hidden=!!fixed;
  $('requests').replaceChildren();
@@ -563,7 +620,7 @@ async function refresh(){
  for(const d of fixed?[]:devices){
   const own=d.id===local.id;
   const pending=d.status==='pending';
-  const status=own?'This browser':pending?'Compare ID · '+Math.max(0,d.expires-Math.floor(Date.now()/1000))+' s\n'+d.id+'…':'Approved';
+  const status=own?'This browser':pending?'Compare ID · '+Math.max(0,d.expires-Math.floor(Date.now()/1000))+' s\n'+comparisonPrefix(d.id):'Approved';
   row('devices',d.label,status,own?[]:pending?[['Approve device','approve',d.id]]:[['Revoke','revoke',d.id]],
       pending?{}:{detail:d.id,key:d.id});
  }
@@ -661,23 +718,29 @@ async function run(op,ref){
   run('enroll',name);
  };
  $('lock').onclick=async()=>{
-  show();notice('Approvals locked.',true);
-  try{await post({step:'lock'})}catch{report('View hidden. Close this window. The server session will expire in five minutes.')}
+  show(false);notice('Approvals locked.',true);
+  try{await post({step:'lock'});checkStatus()}catch{report('View hidden. Close this window. The server session will expire in five minutes.')}
  };
+ $('checkStatus').onclick=()=>checkStatus(true);
  $('unlock').onclick=()=>run('open');
- $('retry').onclick=async()=>{if(local.pending&&local.pending<Date.now()){await wait(store().delete(actor));local=null;show()}};
+ $('retry').onclick=async()=>{if(!checking&&local.pending&&local.pending<=Date.now()){await wait(store().delete(actor));local=null;show()}};
 })().catch(()=>report('Allow storage in a regular browser window, then reopen Security.'));
 
 function hide(){
  if(!$('session').hidden){
-  show();
+  show(false);
   if(profile)fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({actor,device:local.id,step:'lock'}),keepalive:true}).catch(()=>{});
  }
 }
+function onFocus(){
+ if(!busy&&!document.hidden)checkStatus();
+}
+window.addEventListener('focus',onFocus);
 window.addEventListener('pagehide',hide);
 return ()=>{
  disposed=true;
+ window.removeEventListener('focus',onFocus);
  window.removeEventListener('pagehide',hide);
  hide();clearInterval(clock);clearInterval(referenceTimer);clearTimeout(timer);clearTimeout(deadline);
  db?.close();

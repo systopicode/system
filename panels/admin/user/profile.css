@@ -676,6 +676,18 @@ body.cms .accountContent .accountSheetHeader { display:none; }
 /* Approval lists use the same expandable rows as Passkeys. */
 fluxo-approvals [hidden] { display:none !important; }
 #approval-note { margin:0; }
+#approval-access .cmsBoxActions { align-items:center; justify-content:space-between; margin:0; }
+#approval-access h3 { margin:0; font-size:.9375rem; color:inherit; text-transform:none; letter-spacing:normal; }
+#approval-access > p { margin:.5rem 0 0; }
+#approval-indicator { font-weight:600; padding:.25rem .625rem; }
+#approval-comparison { padding:.75rem 1rem; margin-top:.875rem; border-radius:.4rem; background:var(--cmsHover); }
+#approval-countdown { font-variant-numeric:tabular-nums; }
+#approval-browserCode { display:block; font:600 1rem/1.6 monospace; margin-top:.3rem; user-select:all; }
+#approval-browserCode > span { display:inline-block; margin-right:.6em; }
+#approval-browserCode > span:last-child { margin:0; }
+#approval-browserCode span span { display:inline-block; }
+#approval-browserCode span span:first-child { margin-right:.6em; }
+#approval-browserCode > span:last-child span:last-child { border-bottom:2px solid var(--cmsWarning); }
 fluxo-approvals > main.fieldGrid { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
 #approval-empty { padding:0; }
 #approval-empty > i { color:var(--cmsSuccess); }

@@ -399,6 +399,39 @@ final class Authority
         }
     }
 
+    /** A browser proof can check its own registration, never unlock the list. */
+    public function browserStatus(int $actor, string $id, callable $verifyBinding): array
+    {
+        $this->checkTrust();
+        $device = $this->query("SELECT binding,status,expires FROM devices WHERE actor=? AND id=? AND status IN ('pending','active')",
+            [$actor,$id])->fetch(PDO::FETCH_ASSOC);
+        if (!$device) throw new DomainException();
+        $verifyBinding($device['binding']);
+        $now = time();
+        if ($device['status']==='pending') {
+            $this->canEnroll($actor);
+            return ['remaining'=>max(0,$device['expires']-$now)];
+        }
+        $rights = $this->actions($actor);
+        if (!$rights) throw new DomainException();
+        // Mirror listFor. An invitation alone has nothing to review until a browser registers.
+        $pending = $this->query("SELECT 1 FROM requests WHERE actor=? AND expires>? AND signature IS NULL
+            UNION ALL SELECT 1 FROM devices WHERE actor=? AND status='pending' AND expires>? LIMIT 1",
+            [$actor,$now,$actor,$now])->fetchColumn();
+        if (!$pending && in_array('trust.manage',$rights,true)) {
+            $invites = $this->query("SELECT DISTINCT p.roles FROM people p JOIN devices d ON d.actor=p.actor
+                WHERE p.status='pending' AND p.expires>? AND d.status='pending' AND d.expires>?",[$now,$now]);
+            $delegable = array_intersect(array_keys(self::PERMISSIONS),$rights);
+            while (($roles = $invites->fetchColumn())!==false) {
+                if (!array_diff(json_decode($roles,true,4,JSON_THROW_ON_ERROR),$delegable)) {
+                    $pending = true;
+                    break;
+                }
+            }
+        }
+        return ['pending'=>(bool)$pending];
+    }
+
     public function listFor(int $actor, string $id): array
     {
         $this->device($actor,$id);

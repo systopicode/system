@@ -110,6 +110,24 @@ try {
         session_destroy();
         respond(['ok'=>true]);
     }
+    // Keep status checks independent of open passkey prompts in other tabs.
+    if (($v['step']??null)==='status') {
+        if (!$store || !preg_match('/^[a-f0-9]{32}$/D',$id)) throw new DomainException();
+        if (!isset($v['challenge'])) {
+            $nonce = bin2hex(random_bytes(32));
+            $_SESSION['status'] = array_slice($_SESSION['status']??[], -5, null, true);
+            $_SESSION['status'][$nonce] = [$actor,$id,time()+30];
+            respond(['challenge'=>$nonce]);
+        }
+        $nonce = $v['challenge'];
+        if (!is_string($nonce) || !isset($_SESSION['status'][$nonce])) throw new DomainException();
+        [$owner,$browser,$expires] = $_SESSION['status'][$nonce];
+        unset($_SESSION['status'][$nonce]);
+        if ($owner!==$actor || $browser!==$id || time()>=$expires) throw new DomainException();
+        respond($store->browserStatus($actor,$id,static function (string $binding) use ($v,$nonce): void {
+            deviceProof($binding,$v['proof']??'', "fluxo-approval-status-v1\n".$nonce);
+        }));
+    }
     $operation=match ($v['step']??null) {
         'begin'=>$v['op']??null,
         'finish'=>$_SESSION['request'][2]??null,

@@ -69,7 +69,8 @@ let log='';server.stderr.on('data',v=>log+=v);
     ['x','shield-check','folder-open','lock-open','lock','check','user-key','password','user-scan','plus','trash','chevron-down','chevron-right','key','device-desktop','circle-check','user','download','link','copy','refresh','exclamation-circle'].includes(name)
       ? 'url(data:image/svg+xml;base64,'+fs.readFileSync('public/icons/tabler/'+name+'.svg').toString('base64')+')':'none');
    const loader=fs.readFileSync('public/js/gui/approvals.js','utf8');
-   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'}));
+   const profileRoute=r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'});
+   await p.route(url,profileRoute);
    await p.context().addCookies([{url:origin,name:'SIDfixture',value:'cms-session',httpOnly:true,secure:true}]);
    await p.goto(url);
    const login=await p.evaluate(async()=>{
@@ -386,7 +387,8 @@ let log='';server.stderr.on('data',v=>log+=v);
    await p.locator('#approval-devices article').first().waitFor();
    assert.equal((await credentials()).length,1);
    assert.match(await p.innerText('#approval-remaining'),/^Locks in 4:/);
-   const views=async name=>{
+   const profilePage=p;
+   const views=async (name,p=profilePage)=>{
     for(const width of [1366,820,390]){
      await p.setViewportSize({width,height:900});
      await p.evaluate(w=>{document.documentElement.dataset.mode=w===820?'dark':'light';document.querySelector('.profile').scrollTop=0;window.scrollTo(0,0)},width);
@@ -452,13 +454,58 @@ let log='';server.stderr.on('data',v=>log+=v);
    }
    firstLink=null;
    const other=await page(390);
-   const otherId=await other.innerText('#reference strong');
+   const otherId=await other.textContent('#browserCode');
+   assert.match(otherId,/^[a-f0-9]{32}$/);
+   await other.route(url,profileRoute);
+   await other.goto(url);
+   await other.locator('#approval-checkStatus').tap();
+   await other.getByText('Still waiting for approval.').waitFor();
+   assert(await other.locator('#approval-unlock').isHidden());
+   assert(await other.locator('#approval-note').isHidden());
+   assert.equal(await other.textContent('#approval-browserCode'),otherId);
+   await views('waiting',other);
+   const lockedStatus=p.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().step==='status'&&r.request().postDataJSON().proof);
+   await p.click('#approval-lock');
+   const checked=await lockedStatus;
+   assert.deepEqual(await checked.json(),{pending:true});
+   const signed=checked.request().postDataJSON();
+   const sendCheck=data=>p.evaluate(async({base,data})=>(await fetch(base,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+   })).status,{base,data});
+   assert.equal(await sendCheck(signed),403,'status nonce is single use');
+   const fresh=await p.evaluate(async({base,device})=>(await fetch(base,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:5,device,step:'status'})
+   })).json(),{base,device:signed.device});
+   assert.equal(await sendCheck({...signed,...fresh}),403,'proof must match the specific challenge');
+   assert.equal(await sendCheck({actor:5,device:signed.device,step:'list'}),403,'status does not unlock');
+   await p.reload();
+   await p.getByText('Pending approvals',{exact:true}).waitFor();
+   assert.equal(await p.locator('#approval-devices article').count(),0);
+   assert(!(await p.innerText('body')).includes(otherId.slice(0,24)));
+   await views('lockedPending');
+   await p.tap('#approval-unlock');
    await p.getByText('Approve device',{exact:true}).waitFor({timeout:8500});
-   assert(!(await p.innerText('#approval-devices')).includes(otherId));
+   assert(await p.locator('#approval-empty').isHidden());
+   const comparison=await p.innerText('#approval-devices');
+   assert(comparison.includes(otherId.slice(0,24).match(/.{8}/g).join(' ')));
+   assert(!comparison.replaceAll(' ','').includes(otherId));
    await views('devices');
    await p.getByText('Approve device',{exact:true}).click();
    await p.fill('#approval-suffix',otherId.slice(-8));
    await p.click('#approval-proceed');
+   await p.getByText('Revoke',{exact:true}).waitFor();
+   await other.tap('#approval-checkStatus');
+   await other.locator('#approval-unlock').waitFor();
+   assert(await other.locator('#approval-comparison').isHidden());
+   assert.equal(await other.textContent('#approval-browserCode'),'');
+   assert(await other.locator('#approval-session').isHidden());
+   await views('approved',other);
+   assert(await other.locator('#approval-indicator').isHidden());
+   const clear=p.waitForResponse(r=>r.request().method()==='POST'&&r.request().postDataJSON().step==='status'&&r.request().postDataJSON().proof);
+   await p.click('#approval-lock');
+   assert.deepEqual(await (await clear).json(),{pending:false});
+   assert(await p.locator('#approval-indicator').isHidden());
+   await p.click('#approval-unlock');
    await p.getByText('Revoke',{exact:true}).waitFor();
    await p.getByText('Revoke',{exact:true}).click();
    await p.click('#approval-proceed');
@@ -549,12 +596,12 @@ let log='';server.stderr.on('data',v=>log+=v);
  }
  const a=await page(1366);
  if(!a)return;
- const id=async p=>p.innerText('#reference strong');
+ const id=async p=>p.textContent('#browserCode');
  if(setup){
   assert(fs.existsSync(root+'/config/approvals.required'));
   assert(!fs.existsSync(root+'/config/approvals.setup.json'));
   assert((await a.inputValue('#projectKey')).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
- }else cli('first','5',await id(a));
+ }else {cli('first','5',await id(a));await a.click('#checkStatus')}
  await a.click('#unlock');await a.locator('#devices article').waitFor();
  let payload;
  const exchange=data=>integrated?JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify(data.submit?data:{payload}),encoding:'utf8'})):new Promise((yes,no)=>{
@@ -629,6 +676,7 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.getByText('Verify and approve').click();
  await a.fill('#suffix',ref.slice(-8));await a.click('#proceed');
  await a.getByText('Revoke access').waitFor();
+ await invited.tap('#checkStatus');
  await invited.click('#unlock');await invited.locator('#devices article').waitFor();
  assert(await invited.locator('#management').isHidden());
  await a.getByText('Revoke access').click();
@@ -644,9 +692,17 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.getByText('Approve device').click();
  await a.fill('#suffix',secondId.slice(-8));await a.click('#proceed');
  await a.getByText('Revoke',{exact:true}).waitFor();
+ await b.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await b.click('#unlock');await b.locator('#devices article').first().waitFor();
  await b.screenshot({path:root+'/mobile.png',fullPage:true});
  const tablet=await page(820);
+ await tablet.clock.install();
+ await tablet.clock.fastForward(301000);
+ await tablet.locator('#retry').waitFor();
+ assert(await tablet.locator('#comparison').isHidden());
+ assert.equal(await tablet.textContent('#browserCode'),'');
+ await tablet.tap('#retry');
+ await tablet.locator('#register').waitFor();
  await a.getByText('Revoke',{exact:true}).click();
  await a.click('#proceed');
  await a.locator('#devices').getByText('Revoke',{exact:true}).waitFor({state:'hidden'});

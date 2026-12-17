@@ -38,7 +38,16 @@ dialog .buttons{justify-content:flex-end}
 #decisionInfo{font-variant-numeric:tabular-nums}
 #account{overflow-wrap:anywhere;min-width:0}
 #inviteError{color:#972d0c}
-#reference strong{display:block;color:#172125;margin:.6rem 0;font-family:monospace;font-size:1rem}
+#access h3{margin:0;font-size:1.05rem}
+#indicator{background:#fff0c1;border-radius:1rem;font-weight:600;font-size:.85rem;padding:.25rem .625rem}
+#comparison{background:#eff3f4;border-radius:.4rem;margin-top:1rem;padding:.75rem 1rem}
+#comparison .cmsHint{font-size:.92rem;color:#425762}
+#browserCode{display:block;font:600 1rem/1.6 monospace;margin-top:.3rem;user-select:all}
+#browserCode > span { display:inline-block; margin-right:.6em; }
+#browserCode > span:last-child { margin:0; }
+#browserCode span span { display:inline-block; }
+#browserCode span span:first-child { margin-right:.6em; }
+#browserCode > span:last-child span:last-child {border-bottom:2px solid #fcb60c}
 [hidden]{display:none!important}
 @media(max-width:480px){#approvals{margin:1rem auto}h1{font-size:1.5rem}article button{margin-right:.25rem}}
 #approvals{width:min(38rem,92%);margin:2rem auto;overflow-wrap:anywhere}
