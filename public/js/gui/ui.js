@@ -1039,6 +1039,21 @@ if (!customElements.get('cms-live-status')) customElements.define('cms-live-stat
     disconnectedCallback() { clearInterval(this.timer); }
 });
 
+// A dependent select submits the original option key, including device-specific mode IDs.
+document.addEventListener('change', event => {
+    const source = event.target.closest('select[data-options-for]');
+    if (!source || source.disabled) return;
+    const target = source.form?.elements.namedItem(source.dataset.optionsFor);
+    const options = source.selectedOptions[0]?.dataset.options;
+    if (!(target instanceof HTMLSelectElement) || !options) return;
+    const previous = target.selectedOptions[0]?.text;
+    target.replaceChildren(...Object.entries(JSON.parse(options)).map(([key, text]) =>
+        new Option(text, key, false, text === previous)));
+    source.form.querySelectorAll('.signal-fields input').forEach(input => {
+        input.disabled = source.value !== 'custom';
+    });
+});
+
 // A maintenance result can arrive without a Relay event. Only check while a signed order is pending.
 if (!customElements.get('cms-maintenance-window')) customElements.define('cms-maintenance-window', class extends HTMLElement {
     // Keep a single native dialog outside the layer replaced by device reports.
