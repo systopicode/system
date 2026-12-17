@@ -65,6 +65,44 @@ final class LocalApprovals
     public static function enabled(): bool { return self::$directory!==null; }
     public static function url(): ?string { return self::$url; }
 
+    // A login key can be offered for registration, never for opening a trusted browser.
+    private static function offerTag(string $payload): string
+    {
+        if (self::$setup) return self::$setup->offerTag($payload);
+        $key=file_get_contents(self::$directory.'/sign.key');
+        if (!$key || strlen($key)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) throw new \DomainException();
+        return hash_hmac('sha256',"fluxo-login-offer-v1\n".$payload,$key);
+    }
+
+    public static function loginOffer(int $actor, iterable $keys): string
+    {
+        if (!self::$url || !$actor || !Passkeys::available()) return '';
+        $host=parse_url(self::$url,PHP_URL_HOST);
+        if (Passkeys::config()!==['origin'=>'https://'.$host,'rpId'=>$host]) return '';
+        $choices=[];
+        foreach ($keys as $key) {
+            if ($key->rpId!==$host || $key->project!==Passkeys::project() || (int)$key->relationId('user')!==$actor) continue;
+            $id=$key->credentialId->value;
+            $pem=$key->publicKey->value;
+            if (!preg_match('/^[A-Za-z0-9_-]{1,1400}$/D',$id) || strlen($pem)>2048 ||
+                !str_starts_with($pem,'-----BEGIN PUBLIC KEY-----')) continue;
+            $choices[$id]=$pem;
+            if (count($choices)>=5) break;
+        }
+        if (!$choices) return '';
+        $payload=json_encode([self::$url,$actor,time()+300,$choices],JSON_THROW_ON_ERROR);
+        return self::offerTag($payload).$payload;
+    }
+
+    public static function loginChoices(int $actor,string $offer): array
+    {
+        $payload=substr($offer,64);
+        if (!self::$url || !hash_equals(self::offerTag($payload),substr($offer,0,64))) throw new \DomainException();
+        [$url,$owner,$until,$keys]=json_decode($payload,true,4,JSON_THROW_ON_ERROR);
+        if ($url!==self::$url || $owner!==$actor || $until<=time() || $until>time()+300 || !$keys) throw new \DomainException();
+        return $keys;
+    }
+
     public static function publicKey(): string
     {
         return trim(file_get_contents(self::$directory.'/public.key'));

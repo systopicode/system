@@ -50,6 +50,11 @@ final class Installation
         return $until.'.'.hash_hmac('sha256',json_encode([$this->url,$this->actor,$this->email,$until],JSON_THROW_ON_ERROR),$this->digest);
     }
 
+    public function offerTag(string $payload): string
+    {
+        return hash_hmac('sha256',"fluxo-login-offer-v1\n".$payload,$this->digest);
+    }
+
     public function verify(int $actor,string $ticket,string $secret): void
     {
         if (!preg_match('/^([1-9][0-9]{0,10})\.[0-9a-f]{64}$/D',$ticket,$parts)) throw new DomainException();

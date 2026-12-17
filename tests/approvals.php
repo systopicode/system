@@ -20,6 +20,18 @@ try {
     file_put_contents($config,json_encode($settings));
     $setup=$installation::pending($project);
     $ticket=$setup->ticket(time()+200);
+    $local=\Systopic\System\Auth\LocalApprovals::class;
+    $local::boot($project);
+    $offerFor=static function(int $expires)use($settings,$setup):string{
+        $payload=json_encode([$settings['url'],5,$expires,['login'=>'test']]);
+        return $setup->offerTag($payload).$payload;
+    };
+    $offer=$offerFor(time()+120);
+    check('matching offer', $local::loginChoices(5,$offer)===['login'=>'test']);
+    rejects('different account cannot reuse offer',fn()=>$local::loginChoices(6,$offer));
+    rejects('expired login offer',fn()=>$local::loginChoices(5,$offerFor(time()-1)));
+    rejects('altered login offer',fn()=>$local::loginChoices(5,str_replace('login','other',$offer)));
+    rejects('offer is not an activation ticket',fn()=>$setup->verify(5,$offer,$secret));
     rejects('wrong account',fn()=>$setup->verify(6,$ticket,$secret));
     rejects('expired profile',fn()=>$setup->verify(5,$setup->ticket(time()-1),$secret));
     rejects('wrong activation file',fn()=>$setup->verify(5,$ticket,str_repeat('0',64)));
@@ -68,6 +80,14 @@ try {
     check('pending identifier is truncated server-side',in_array(substr($b,0,24),$shown,true) && !in_array($b,$shown,true));
     rejects('partial identifier cannot approve',fn()=>$store->decide(5,$a,'approve',substr($b,0,24)));
     $store->decide(5,$a,'approve',$b);
+    $sync=$store->enroll(5,'phone','credential1','test','local3');
+    rejects('synced credential still needs approval',fn()=>$store->device(5,$sync));
+    rejects('changed key for existing credential',fn()=>$store->enroll(5,'new','credential1','other','local4'));
+    $store->decide(5,$a,'approve',$sync);
+    check('approved phone has own binding', $store->device(5,$sync)['binding']==='local3' && $store->device(5,$sync)['credential']==='credential1');
+    $store->decide(5,$a,'revoke',$sync);
+    rejects('phone revoked',fn()=>$store->device(5,$sync));
+    check('original browser remains trusted', $store->device(5,$a)['binding']==='local1');
     $command = static fn(int $actor)=>[
         'purpose'=>'signage.maintenance','actor'=>$actor,'id'=>bin2hex(random_bytes(16)),
         'server'=>12,'device'=>'1002','target'=>str_repeat('a',64),'grant'=>str_repeat('b',32),
@@ -134,6 +154,27 @@ try {
     $store->decide(5,$a,'invite',$invite);
     rejects('no stale decision',fn()=>$store->decide(5,$a,'accept',$inviteId.'/'.$d));
     $db=new PDO('sqlite:'.$dir.'/authority.db');
+    // A CMS login or an unsigned passkey row cannot establish browser trust.
+    $pending=$store->enroll(5,'new browser','new-credential','new-public','new-binding');
+    rejects('new credential for an authorised account still needs approval',fn()=>$store->device(5,$pending));
+    $check=$store->request(json_encode($command(5)));
+    rejects('pending browser cannot approve a request',fn()=>$store->decide(5,$pending,'sign',$check));
+    $active=$store->device(5,$a);
+    foreach (['credential','public','binding'] as $field) {
+        $update=$db->prepare("UPDATE devices SET $field=? WHERE id=?");
+        $update->execute(["changed-$field",$a]);
+        rejects("unsigned change to $field blocks browser verification",fn()=>$store->device(5,$a));
+        rejects("unsigned change to $field blocks signing",fn()=>$store->decide(5,$a,'sign',$check));
+        $update->execute([$active[$field],$a]);
+    }
+    $status=$db->prepare('UPDATE devices SET status=? WHERE id=?');
+    $status->execute(['active',$pending]);
+    rejects('unsigned activation cannot approve a request',fn()=>$store->decide(5,$pending,'sign',$check));
+    $status->execute(['pending',$pending]);
+    check('tampering produced no signature',$store->signature($check)===null);
+    $store->decide(5,$a,'sign',$check);
+    check('original browser still works after restoring the signed state',(bool)$store->signature($check));
+    $store->decide(5,$a,'approve',$pending);
     $original=$db->query('SELECT expires FROM people')->fetchColumn();
     $db->exec("UPDATE people SET status='active'");
     rejects('altered membership',fn()=>$store->allowed(7,'reload'));

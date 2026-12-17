@@ -1,4 +1,12 @@
 'use strict';
+const embedded=new URLSearchParams(location.search).get('profile')==='1';
+if(window!==top || embedded){
+ if(!embedded || window===top || parent!==top || parent.location.origin!==location.origin ||
+    !parent.location.pathname.startsWith(location.pathname.replace(/fluxo-approvals\/$/,'admin/')) ||
+    !window.frameElement?.hasAttribute('data-login-offer'))throw Error('Open approvals from Security in your CMS profile.');
+ document.documentElement.classList.add('embedded');
+}
+const loginOffer=embedded?window.frameElement.dataset.loginOffer:'';
 const $=id=>document.getElementById(id);
 const [account,subject,email]=location.hash.slice(1).split('/');
 const actor=Number(account);
@@ -47,6 +55,7 @@ async function post(data){
  if(!r.ok&&ticket)throw Error('Activation unavailable. Check your file and reopen Security for a fresh link.');
  if(!r.ok){
   if(data.step==='list')throw Error('Access ended. Open approvals again or ask a trusted person to check this browser.');
+  if(data.offer)throw Error('Reopen Security to refresh your sign-in passkeys and check your invitation.');
   if(data.op==='enroll')throw Error('Registration unavailable. Ask a trusted person to check your invitation and account ID.');
   if(data.op==='open'&&local.pending)throw Error('This browser is waiting for approval. Ask a trusted person to verify the ID below.');
   throw Error('Could not confirm. Check the browser ID, permissions and time remaining.');
@@ -60,14 +69,16 @@ async function confirmAction(op,ref=''){
   if(!file||file.size!==64)throw Error('Choose the activation file from installation.');
   setup={ticket,activation:await file.text()};
  }
- const {options}=await post({op,ref,step:'begin',...setup});
+ const enrolling=op==='enroll';
+ const reuse=enrolling&&loginOffer&&!$('separate').checked;
+ const {options}=await post({op,ref,step:'begin',...setup,...(reuse?{offer:loginOffer}:{})});
  options.challenge=decode(options.challenge);
- const create=op==='enroll';
+ const create=enrolling&&!reuse;
  if(create)options.user.id=decode(options.user.id);
  for(const key of ['allowCredentials','excludeCredentials'])for(const item of options[key]||[])item.id=decode(item.id);
  const credential=await navigator.credentials[create?'create':'get']({publicKey:options});
- const key=create?await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']):local.key;
- if(create){
+ const key=enrolling?await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']):local.key;
+ if(enrolling){
   // Check storage before activating the first browser with a non-exportable key.
   await new Promise((ok,fail)=>{
    const tx=db.transaction('devices','readwrite'),devices=tx.objectStore('devices');
@@ -78,11 +89,19 @@ async function confirmAction(op,ref=''){
  const proof=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key.privateKey,options.challenge);
  const r=credential.response;
  const value=await post({step:'finish',...setup,proof:encode(proof),credential:credential.id,client:encode(r.clientDataJSON),
-  ...(create?{binding:encode(await crypto.subtle.exportKey('raw',key.publicKey)),attestation:encode(r.attestationObject)}:
+  ...(enrolling?{binding:encode(await crypto.subtle.exportKey('raw',key.publicKey))}:{}),
+  ...(create?{attestation:encode(r.attestationObject)}:
   {auth:encode(r.authenticatorData),signature:encode(r.signature)})});
- if(create){
+ if(enrolling){
   if(value.publicKey){
    ticket=null;$('activation').value='';
+   if(embedded){
+    const panel=window.frameElement.closest('dialog');
+    panel.dataset.url=location.origin+location.pathname+'?profile=1#'+account;
+    panel.previousElementSibling.textContent='Manage approvals';
+    panel.setAttribute('aria-label','Manage approvals');
+    panel.closest('section').querySelector('main p').textContent='Review sensitive actions and manage approved browsers.';
+   }
    notice('First browser approved. Save the public project key for device setup. '+value.publicKey,true);
   }
   local={key,id:value.id,label:ref,pending:value.publicKey?0:Date.now()+300000};
@@ -284,6 +303,15 @@ async function run(op,ref){
   $('setup').hidden=false;$('registrationHelp').hidden=true;
   $('register').textContent='Activate this browser';
  }
+ if(loginOffer){
+  $('choice').hidden=false;
+  $('registrationHelp').textContent='Ask a trusted person to verify this browser after registration.';
+  $('separate').onchange=()=>{
+   $('nextStep').textContent=$('separate').checked?'Create a new passkey for approvals when prompted.':
+    'Use your existing CMS passkey. This browser needs its own approval, even with a synced passkey.';
+  };
+  $('separate').onchange();
+ }
  $('account').textContent='Account '+actor+' · '+location.hostname;
  const req=indexedDB.open('fluxo-approvals:'+location.pathname,1);
  req.onupgradeneeded=()=>req.result.createObjectStore('devices');
@@ -298,7 +326,13 @@ async function run(op,ref){
   show();notice('Approvals locked.',true);
   try{await post({step:'lock'})}catch{report('View hidden. Close this window. The server session will expire in five minutes.')}
  };
- window.addEventListener('pagehide',()=>{if(!$('session').hidden)show()});
+ window.addEventListener('pagehide',()=>{
+  if(!$('session').hidden){
+   show();
+   if(embedded)fetch('./',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({actor,device:local.id,step:'lock'}),keepalive:true}).catch(()=>{});
+  }
+ });
  $('unlock').onclick=()=>run('open');
  $('retry').onclick=async()=>{if(local.pending&&local.pending<Date.now()){await wait(store().delete(actor));local=null;show()}};
 })().catch(()=>report('Allow storage in a regular browser window, then reopen Security.'));

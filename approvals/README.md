@@ -1,6 +1,22 @@
 # Persönliche Freigaben
 
-Der CMS-Einstieg liegt im Benutzerprofil unter Sicherheit. Eine Freigabe erfordert einen verifizierten WebAuthn-Vorgang und den privaten P-256-Schlüssel des Browserprofils. Der Browser speichert ihn per IndexedDB als nicht exportierbaren WebCrypto-Schlüssel. Das ist keine Hardwareattestierung. Bei einem kompromittierten Arbeitsplatz oder Freigabedienst bleibt ein Risiko. Ein synchronisierter Passkey allein reicht nicht aus.
+## Was brauche ich wann?
+
+| Anlass | Was zu tun ist |
+| --- | --- |
+| Erstes vertrauenswürdiges Konto in einem neuen CMS-Projekt | Die Installation bereitet zwei Dateien nach Abschnitt 1 vor. Nur die erste Person braucht `activate.fluxo`. |
+| Weiterer Redakteur mit Freigaberechten | Unter **Profil → Sign-in & Security → Manage approvals → Open approvals → Trusted people** einladen. Browserkennung gemeinsam prüfen und bestätigen (Abschnitt 3). |
+| Neuer Browser oder neues Telefon | In diesem Browser **Manage approvals** öffnen und registrieren. Die Kennung auf einem bereits freigegebenen Gerät prüfen und bestätigen. |
+| Neuer PLAYER oder SERVER im bestehenden Projekt | Den geprüften öffentlichen Projektschlüssel verwenden. Die CMS-Ersteinrichtung bleibt bestehen. |
+| Inhalte als Entwurf bearbeiten | Für das reine Bearbeiten genügt der normale CMS-Zugang mit den passenden Rechten. |
+
+**Anmeldung und Freigabe.** Die Anmeldung öffnet das CMS. Bei der Registrierung lässt sich ein vorhandener Anmelde-Passkey für dieselbe Domain und dasselbe Projekt verwenden. Der Browser erzeugt zusätzlich im Hintergrund einen eigenen lokalen Schlüssel. Touch ID oder die Geräteentsperrung kann für beide Vorgänge verwendet werden. Ein neuer Anmelde-Passkey verleiht keine Freigaberechte.
+
+**Was geschützt ist.** Der Dienst prüft die Signatur der Personen, Browser und Rechte unabhängig von der CMS-Datenbank. Einträge in der CMS-Datenbank allein können keinen Browser freischalten. Die Freigabe gilt nur für die angebundenen Aktionen in einem dafür eingerichteten Projekt. Direkte Änderungen an Inhalten in der Datenbank bleiben möglich. Wer den Host samt privatem Signierschlüssel kontrolliert, kann diesen Schutz umgehen.
+
+**Wo die Freigabe läuft.** Bei lokaler Einrichtung öffnet sich die Freigabe direkt im CMS-Profil mit getrennter Sitzung. Der lokale Betrieb benötigt keinen zusätzlichen Server. Der Browser speichert seinen privaten P-256-Schlüssel per IndexedDB als nicht exportierbaren WebCrypto-Schlüssel. Das ist keine Hardwareattestierung. Ein synchronisierter Passkey allein reicht auf einem neuen Gerät nicht aus.
+
+**Wenn ein Gerät verloren geht.** Unter **Manage approvals → Open approvals → Browsers** den Zugriff des Browsers widerrufen. Den Anmelde-Passkey bei Bedarf zusätzlich unter **Passkeys** entfernen. Änderungen der Anmeldedaten ändern keine bestätigten Freigabeschlüssel. Bei Verlust aller bestätigten Browser ist eine Wiederherstellung durch den Betreiber erforderlich.
 
 ## 1. Im eigenen CMS einrichten
 
@@ -14,7 +30,7 @@ Voraussetzungen sind HTTPS, PHP 8.4 mit PDO SQLite, Sodium, OpenSSL und der Comp
    ```
 
 3. Nur `approvals.setup.json` über den geschützten Installationszugang in `config/` des Zielprojekts übertragen. Die Datei enthält die Zuordnung und einen Prüfwert. `activate.fluxo` privat für die erste Person behalten. Beide Dateien gelten höchstens 24 Stunden. Bis zur Aktivierung sperrt das CMS die geschützten Aktionen. Bei Ablauf neue Dateien vorbereiten und nur die noch ungenutzte Einrichtung ersetzen.
-4. Mit dem vorgesehenen Konto **Profil → Security → Set up approvals** öffnen. Innerhalb von fünf Minuten die lokale Datei wählen, Browser benennen und **Activate this browser** per Passkey bestätigen. Bei abgelaufenem Link Security neu öffnen. Der Host erzeugt das Schlüsselpaar. Den öffentlichen Schlüssel für die Geräteinstallation sichern. Er steht auch in `.authority.approvals/public.key`. Die Aktivierungsdatei danach löschen.
+4. Mit dem vorgesehenen Konto **Profil → Sign-in & Security → Trusted people and devices → Set up approvals** öffnen. Wer noch keinen Anmelde-Passkey hat und denselben für beides verwenden möchte, richtet ihn zuerst unter **Passkeys** ein und öffnet das Profil erneut. Innerhalb von fünf Minuten die lokale Datei `activate.fluxo` wählen, Browser benennen und **Activate this browser** per Passkey bestätigen. Bei Bedarf **Create a separate passkey instead** wählen. Bei abgelaufenem Link **Sign-in & Security** neu öffnen. Der Browser sendet den einmaligen Dateiinhalt per HTTPS zur Prüfung an das Projekt. Die Datei gehört weder in den öffentlichen Webordner noch in den Chat. Der Host erzeugt das Schlüsselpaar. Den öffentlichen Schlüssel für die Geräteinstallation sichern. Er steht auch in `.authority.approvals/public.key`. Die Aktivierungsdatei danach löschen.
 5. Unter **Security → Manage approvals → Open approvals** den Zugang prüfen und einen zweiten Browser freigeben. `.authority.approvals/` und `config/approvals.required` konsistent und verschlüsselt sichern. Das private Verzeichnis, temporäre Ordner `.authority.init-*` und die Aktivierungsdateien aus Versionsverwaltung und allgemeinem Sync ausschließen. Nach einer Wiederherstellung Sperren und Protokoll abgleichen. Pflichtmarker erhalten und optional zusätzlich FLUXO_APPROVAL_REQUIRED=1 setzen. Ein fehlender Schlüssel muss geschützte Aktionen blockieren.
 
 Alternativ aus dem Projektstamm als Dienstkonto `php vendor/systopic/system/approvals/office.php setup https://cms.example.org/public 5 admin@example.org` und nach Registrierung `php vendor/systopic/system/approvals/office.php first 5 VOLLSTÄNDIGE_BROWSER_ID` ausführen. Die beiden Einrichtungswege schließen sich aus. Änderungen der Bürorechte in rights.json nach Prüfung mit `office.php sign-rights` signieren.

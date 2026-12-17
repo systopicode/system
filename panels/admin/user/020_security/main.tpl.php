@@ -4,12 +4,16 @@ include dirname(__DIR__) . '/context.inc.php';
 ?>
 <div class="profileGrid" data-account-area="security">
     <?php if ($me && ($approval = \Systopic\System\Auth\Approval::link())) { ?>
-    <?php $first = \Systopic\System\Auth\LocalApprovals::setup() !== null; ?>
-    <section class="widget">
-        <header><h2>Trusted people and devices</h2></header>
-        <main><p><?= $first ? 'Use the private activation file from setup and a passkey to authorise your first browser.' : 'Register this browser, review actions and manage trusted people if authorised.' ?></p></main>
-        <footer><a class="button" rel="noopener noreferrer" target="_blank" href="<?= $e($approval) ?>"><?= $first ? 'Set up approvals' : 'Manage approvals' ?></a></footer>
-    </section>
+    <?php
+    $first = \Systopic\System\Auth\LocalApprovals::setup() !== null;
+    $localApproval = \Systopic\System\Auth\LocalApprovals::enabled();
+    $offer = '';
+    if ($localApproval && \Systopic\System\Auth\Passkeys::available()) {
+        $loginKeys = \Systopic\System\Queries\Passkeys\Passkeys::ofUser($this->scope, (int) $me->id, \Systopic\System\Auth\Passkeys::project());
+        $offer = \Systopic\System\Auth\LocalApprovals::loginOffer((int) $me->id, $loginKeys);
+    }
+    include __DIR__.'/approvals.tpl.php';
+    ?>
     <?php } ?>
 	<?php if ($me) { echo \Systopic\System\Auth\Passkeys::render($me, 'widget'); include dirname(__DIR__) . '/password.tpl.php'; } ?>
 </div>

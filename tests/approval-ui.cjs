@@ -37,16 +37,64 @@ let log='';server.stderr.on('data',v=>log+=v);
   p.on('pageerror',e=>errors.push(String(e)));
   const c=await p.context().newCDPSession(p);
   await c.send('WebAuthn.enable');
-  await c.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  const {authenticatorId}=await c.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
   await p.route(origin+'/**',async route=>{
    const request=route.request(),headers=await request.allHeaders();
    const res=await new Promise((ok,fail)=>{
-    const call=require('http').request({host:'127.0.0.1',port:19813,path:new URL(request.url()).pathname,method:request.method(),headers:{...headers,host:'approval.test','accept-encoding':'identity'}},r=>{
+    const call=require('http').request({host:'127.0.0.1',port:19813,path:new URL(request.url()).pathname+new URL(request.url()).search,method:request.method(),headers:{...headers,host:'approval.test','accept-encoding':'identity'}},r=>{
       const chunks=[];r.on('data',v=>chunks.push(v));r.on('end',()=>ok({status:r.statusCode,headers:{...r.headers,'set-cookie':(r.headers['set-cookie']||[]).join('\n')},body:Buffer.concat(chunks)}));
     });call.on('error',fail);call.end(request.postData());
    });
    await route.fulfill(res);
   });
+  if(firstLink && process.argv.includes('--profile')){
+   const url=origin+'/project/admin/user/security/';
+   let html='';
+   await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:16px sans-serif;background:#eff3f4;color:#172125}button{padding:.75rem;border-radius:.35rem;background:#fcb60c;border:none;font-weight:bold}dialog::backdrop{background:#0008}</style>'+html}));
+   await p.goto(url);
+   const login=await p.evaluate(async()=>{
+    const k=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Fluxo'},user:{id:new Uint8Array([5]),name:'test',displayName:'Test'},pubKeyCredParams:[{alg:-7,type:'public-key'}],authenticatorSelection:{userVerification:'required',residentKey:'required'}}});
+    return {id:k.id,der:Array.from(new Uint8Array(k.response.getPublicKey()))};
+   });
+   login.pem=require('crypto').createPublicKey({type:'spki',format:'der',key:Buffer.from(login.der)}).export({format:'pem',type:'spki'});
+   const profile=async()=>{
+    html=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify({profile:true,login}),encoding:'utf8'})).html;
+    await p.reload();
+    await p.locator('footer>button').click();
+   };
+   await profile();
+   const frame=p.frameLocator('iframe');
+   await frame.locator('#choice').waitFor();
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    await frame.locator('#separate').check();
+    await frame.locator('#separate').uncheck();
+    await frame.locator('body').evaluate(()=>document.fonts.ready);
+    assert(await frame.locator('body').evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.screenshot({path:root+'/profile'+width+'.png'});
+   }
+   await frame.locator('#label').fill('Safari on my MacBook');
+   await frame.locator('#activation').setInputFiles(root+'/office/activate.fluxo');
+   await frame.locator('#register').click();
+   await frame.locator('#reference').waitFor();
+   assert((await frame.locator('#note').innerText()).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
+   const credentials=async()=>(await c.send('WebAuthn.getCredentials',{authenticatorId})).credentials;
+   assert.equal((await credentials()).length,1);
+   await p.getByText('Close',{exact:true}).click();
+   assert.equal(await p.locator('footer>button').innerText(),'Manage approvals');
+   login.pem=login.pem.replace('MFk','AAk');
+   await profile();
+   await frame.locator('#unlock').click();
+   await frame.locator('#devices article').first().waitFor();
+   assert.equal((await credentials()).length,1);
+   await p.screenshot({path:root+'/profile-open.png'});
+   await frame.locator('#lock').click();
+   await frame.locator('#access').waitFor();
+   assert.deepEqual(errors,[]);
+   assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
+   console.log('PASS profile, one existing passkey, approved key retained after login record changed');
+   return;
+  }
   await p.goto(firstLink||origin+base+'#'+account);
   if(firstLink){
    await p.locator('#activation').waitFor();
@@ -72,6 +120,7 @@ let log='';server.stderr.on('data',v=>log+=v);
   return p;
  }
  const a=await page(1366);
+ if(!a)return;
  const id=async p=>p.innerText('#reference strong');
  if(setup){
   assert(fs.existsSync(root+'/config/approvals.required'));

@@ -59,3 +59,9 @@ button:hover{filter:brightness(.97)}
 article pre{margin:.5rem 0}
 article details pre{background:#eff3f4;padding:.8rem;border-radius:.35rem;font-size:.86rem}
 @media(max-width:480px){main{margin:1.25rem auto}header{padding:1rem}#invitePanel button{width:100%}}
+
+.embedded header,.embedded h1{display:none}
+.embedded main{margin:.75rem auto}
+.embedded #account{margin:.25rem 0}
+#choice{display:flex;align-items:center;gap:.6rem;margin:.75rem 0;font-weight:500}
+#choice input{margin:0;flex:none;min-height:0}

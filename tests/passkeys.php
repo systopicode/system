@@ -130,6 +130,20 @@ if ($fixture = getenv('FLUXO_TEST_HTML')) file_put_contents($fixture, $created['
 check('verified credential persisted and shared component rendered', str_contains($created['html'], 'My laptop'));
 $key = Keys::byCredential($scope, $id);
 check('credential is scoped to this project', $key->project === Passkeys::project());
+$local=\Systopic\System\Auth\LocalApprovals::class;
+mkdir($work.'/config');
+file_put_contents($work.'/config/approvals.setup.json',json_encode([
+    'url'=>'https://cms.example.test/fluxo-approvals/','actor'=>(int)$user->id,'email'=>'admin@example.test',
+    'expires'=>time()+600,'digest'=>hash('sha256',random_bytes(32))
+]));
+$local::boot($work);
+$loginKeys=Keys::ofUser($scope,(int)$user->id,Passkeys::project());
+$offer=$local::loginOffer((int)$user->id,$loginKeys);
+check('registered login passkey offered for enrollment', $local::loginChoices((int)$user->id,$offer)===[$key->credentialId->value=>$key->publicKey->value]);
+check('other profile cannot offer login passkey', $local::loginOffer((int)$user->id+1,[$key])==='');
+unlink($work.'/config/approvals.setup.json');
+rmdir($work.'/config');
+$local::boot($work);
 check('password-manager display name prioritizes the project', str_starts_with($options['user']['displayName'], Passkeys::label()));
 check('password-manager label includes project and stage', str_contains($options['user']['name'], Passkeys::label()));
 check('stored credential belongs to registering user', $key->relationId('user') === (int) $user->id);

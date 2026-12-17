@@ -341,6 +341,7 @@ final class Authority
         $this->checkTrust();
         $row = $this->query("SELECT * FROM devices WHERE actor=? AND id=? AND status='active'", [$actor,$id])->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw new DomainException('Device not approved.');
+        $row['credential']=explode('~',$row['credential'],2)[0];
         return $row;
     }
 
@@ -353,6 +354,15 @@ final class Authority
             $this->query("DELETE FROM devices WHERE status='pending' AND expires<=?", [time()]);
             if ($this->query("SELECT COUNT(*) FROM devices WHERE actor=? AND status='pending'",[$actor])->fetchColumn() >= 5)
                 throw new DomainException('Too many pending devices.');
+            // A synced passkey may be used on another browser of the same person.
+            // Each binding still has its own pending ID, approval and revocation.
+            if (str_contains($credential,'~')) throw new DomainException();
+            $existing=$this->query("SELECT actor,public FROM devices WHERE credential=? OR instr(credential,?)=1",
+                [$credential,$credential.'~'])->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($existing as $prior) {
+                if ((int)$prior['actor']!==$actor || !hash_equals($prior['public'],$public)) throw new DomainException();
+            }
+            if ($existing) $credential.='~'.$id;
             $this->query("INSERT INTO devices VALUES(?,?,?,?,?,?,'pending',?)",
                 [$id,$actor,$label,$credential,$public,$binding,time()+300]);
             if (!$this->actions($actor)) $this->notifyManagers();

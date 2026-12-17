@@ -12,7 +12,8 @@
 <div hidden id="setup"><p>Use your private <strong>activate.fluxo</strong> file once to set up the first browser. Keep it private.</p><label>Activation file<input type="file" id="activation" accept=".fluxo"></label></div>
 <p id="registrationHelp">Create a passkey, then ask a trusted person to verify this browser. You can also use a browser you already approved.</p>
 <label>Browser name<input id="label" required maxlength="48" placeholder="Safari on my MacBook" autocomplete="off"></label>
-<p id="nextStep">When prompted, use your fingerprint, face or device unlock.</p>
+<p id="nextStep">When prompted, create a passkey for approvals with your fingerprint, face or device unlock.</p>
+<label hidden id="choice"><input type="checkbox" id="separate">Create a separate passkey instead</label>
 <button id="register">Register device</button></section>
 <section id="access" hidden>
 <h2 id="name"></h2>

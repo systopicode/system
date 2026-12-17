@@ -2,15 +2,18 @@
 declare(strict_types=1);
 
 use Systopic\System\Approvals\Authority;
+use Systopic\System\Auth\LocalApprovals;
 use lbuchs\WebAuthn\WebAuthn;
 
 umask(0077);
-header("Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+$profile=isset($localDirectory) && $_SERVER['REQUEST_METHOD']==='GET' && ($_GET['profile']??null)==='1';
+$ancestors=$profile ? "'self'" : "'none'";
+header("Content-Security-Policy: default-src 'self'; frame-ancestors $ancestors; base-uri 'none'; form-action 'none'; object-src 'none'");
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('Cross-Origin-Opener-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
+header('X-Frame-Options: '.($profile?'SAMEORIGIN':'DENY'));
 header('Cross-Origin-Resource-Policy: same-origin');
 $origin = $localOrigin ?? getenv('FLUXO_AUTHORITY_ORIGIN');
 $dir = $localDirectory ?? getenv('FLUXO_AUTHORITY_DIR');
@@ -107,14 +110,19 @@ try {
         $ref = $v['ref']??'';
         if (!is_string($ref) || strlen($ref)>($op==='invite'?3072:128) || !in_array($op,['enroll','open','approve','revoke','sign','deny','invite','accept','withdraw'],true)) throw new DomainException();
         if (in_array($op,['invite','accept','withdraw'],true)) $store->allowed($actor,'trust.manage');
-        if ($op==='enroll') {
+        $choices=[];
+        if ($op==='enroll' && isset($v['offer'])) {
+            if (!isset($localDirectory)) throw new DomainException();
+            $choices=LocalApprovals::loginChoices($actor,$v['offer']);
+            $options=$web->getGetArgs(array_map('binary',array_keys($choices)),120,true,true,true,true,true,'required');
+        } elseif ($op==='enroll') {
             $options = $web->getCreateArgs(random_bytes(32),"Fluxo · $actor · $ref","Fluxo · $actor",120,true,'required',null);
         } else {
             $device = $store->device($actor,$id);
             $options = $web->getGetArgs([binary($device['credential'])],120,true,true,true,true,true,'required');
         }
         $challenge = $web->getChallenge()->getBinaryString();
-        $_SESSION['request'] = [$actor,$id,$op,$ref,$challenge,time()+120];
+        $_SESSION['request'] = [$actor,$id,$op,$ref,$challenge,time()+120,$choices];
         respond(['options'=>$options->publicKey]);
     }
     $request=$_SESSION['request']??null;
@@ -125,14 +133,21 @@ try {
     $claims = json_decode($client,true,8,JSON_THROW_ON_ERROR);
     if ($claims['origin']!==$origin || ($claims['crossOrigin']??false)!==false || isset($claims['topOrigin'])) throw new DomainException();
     if ($op==='enroll') {
-        $credential=$web->processCreate($client,binary($v['attestation']),$challenge,true,true);
         deviceProof($v['binding'],$v['proof'],$challenge);
-        $key=sodium_bin2base64($credential->credentialId,SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+        if (!empty($request[6])) {
+            $key=$v['credential'];
+            $public=$request[6][$key]??throw new DomainException();
+            $web->processGet($client,binary($v['auth']),binary($v['signature']),$public,$challenge,null,true,true);
+        } else {
+            $credential=$web->processCreate($client,binary($v['attestation']),$challenge,true,true);
+            $key=sodium_bin2base64($credential->credentialId,SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
+            $public=$credential->credentialPublicKey;
+        }
         if (isset($installation)) {
             respond(Authority::activate($installation,$actor,$v['ticket'],$v['activation'],$ref,$key,
-                $credential->credentialPublicKey,$v['binding']));
+                $public,$v['binding']));
         }
-        respond(['id'=>$store->enroll($actor,$ref,$key,$credential->credentialPublicKey,$v['binding'])]);
+        respond(['id'=>$store->enroll($actor,$ref,$key,$public,$v['binding'])]);
     }
     $device=$store->device($actor,$id);
     if (!hash_equals($device['credential'],$v['credential'])) throw new DomainException();
