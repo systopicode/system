@@ -458,7 +458,7 @@ function row(area,title,subtitle,actions,{detail='',key='',expires=0}={}){
 const expanded=new Set(),cmsRequests=new Set();
 const titles=new Map(Object.entries({
  reload:'Reload page',play:'Start playback',screenshot:'Take screenshot',startDemo:'Start demo',
- endDemo:'End demo',scrollOn:'Allow scrolling',scrollOff:'Disable scrolling',label:'Change device name',
+ endDemo:'End demo',pointerOn:'Show mouse pointer',pointerOff:'Hide mouse pointer',scrollOn:'Allow scrolling',scrollOff:'Disable scrolling',label:'Change device name',
  display:'Change display settings',deliver:'Deliver content',publish:'Publish content',
  'pages.publish':'Publish page','pages.unpublish':'Unpublish page','pages.emptyTrash':'Empty trash'
 }));

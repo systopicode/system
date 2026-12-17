@@ -266,6 +266,8 @@ final class Authority
         'screenshot'=>'Take screenshot',
         'startDemo'=>'Start demo',
         'endDemo'=>'End demo',
+        'pointerOn'=>'Show mouse pointer',
+        'pointerOff'=>'Hide mouse pointer',
         'scrollOn'=>'Allow scrolling',
         'scrollOff'=>'Disable scrolling',
         'label'=>'Change device name',

@@ -230,6 +230,7 @@ let log='';server.stderr.on('data',v=>log+=v);
     for(const width of [390,820,1366]){
      await p.setViewportSize({width,height:900});
      for(const item of [submit('screenshot',{}),submit('scrollOn',{}),submit('scrollOff',{}),
+                        submit('pointerOn',{}),submit('pointerOff',{}),
                         submit('startDemo',{}),submit('endDemo',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
                         submit('display',{mode:signal,rotation:'2'},signal)]){
       assert.equal(item.proof(),null);

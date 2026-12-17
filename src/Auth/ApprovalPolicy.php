@@ -40,7 +40,7 @@ final class ApprovalPolicy
         if (($order['purpose']??null)!=='signage.maintenance') return false;
         $params=$order['parameters']??null;
         $action=$order['action']??null;
-        if (in_array($action,['screenshot','scrollOn','scrollOff','startDemo','endDemo'],true)) return $params===[];
+        if (in_array($action,['screenshot','scrollOn','scrollOff','pointerOn','pointerOff','startDemo','endDemo'],true)) return $params===[];
         return $action==='display' && is_array($params) && count($params)===2
             && is_string($params['mode']??null)
             && preg_match('/^(?:auto|[1-9][0-9]{0,4}x[1-9][0-9]{0,4}:[1-9][0-9]{0,9})$/D',$params['mode'])
