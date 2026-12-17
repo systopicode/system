@@ -127,6 +127,26 @@ class DomLayer implements DomLayerItem
      */
     public bool $keepIfSame = false;
 
+    /** Opt-in panels compare rendered slots. Session slices omit their HTML. */
+    public ?string $viewDigest = null;
+
+    public function compareView(): void
+    {
+        $parts = [];
+        foreach ($this->items as $item) {
+            $parts[] = $item->isLayer() ? [$item->method, $item->viewName] : (string) $item;
+        }
+        $this->viewDigest = hash('sha256', serialize($parts));
+        if ($this->type === 'new' || !$this->reference) return;
+        if ($this->reference->viewDigest === $this->viewDigest) {
+            $this->type = 'keep';
+            $this->reference->refState = 'kept';
+        } else {
+            $this->type = 'update';
+            $this->reference->setRefStateRec('replaced');
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Tree relations
     // -------------------------------------------------------------------------
