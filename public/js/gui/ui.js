@@ -1041,10 +1041,58 @@ if (!customElements.get('cms-live-status')) customElements.define('cms-live-stat
 
 // A maintenance result can arrive without a Relay event. Only check while a signed order is pending.
 if (!customElements.get('cms-maintenance-window')) customElements.define('cms-maintenance-window', class extends HTMLElement {
+    // Only carry an open preview across redraws of the same request in this tab.
+    static preview = null;
+
     connectedCallback() {
         this.disconnectedCallback();
         const widget = this.closest('section.widget');
-        const clearImage = () => widget.querySelector('img')?.remove();
+        const dialog = widget.querySelector('dialog[data-screenshot]');
+        const trigger = widget.querySelector('[data-show-screenshot]');
+        const status = widget.querySelector('[data-maintenance-status]');
+        if (dialog) {
+            const id = dialog.dataset.screenshot;
+            const show = () => {
+                if (!dialog.isConnected || dialog.open) return;
+                this.constructor.preview = id;
+                dialog.classList.add('cmslightbox');
+                dialog.hidden = false;
+                dialog.showModal();
+            };
+            dialog.querySelector('button[aria-label="Close"]').onclick = () => dialog.close();
+            dialog.onclose = () => {
+                if (!dialog.isConnected || dialog.open) return;
+                dialog.hidden = true;
+                dialog.classList.remove('cmslightbox');
+                if (this.constructor.preview === id) this.constructor.preview = null;
+            };
+            this.capture = dialog;
+            if (trigger) trigger.querySelector('button').onclick = show;
+            const image = dialog.querySelector('img');
+            if (image) {
+                const download = dialog.querySelector('[download]');
+                const ready = () => {
+                    if (image.naturalWidth) {
+                        download.href = image.src;
+                        download.hidden = false;
+                    } else {
+                        image.hidden = true;
+                        dialog.querySelector('.tagsHint').textContent = 'Could not load the image. Take a new screenshot.';
+                    }
+                };
+                image.onload = image.onerror = ready;
+                if (image.complete) ready();
+            }
+            if (dialog.hasAttribute('data-capture-start') || this.constructor.preview === id) show();
+        } else this.constructor.preview = null;
+        const clearImage = () => {
+            if (!dialog) return;
+            this.constructor.preview = null;
+            dialog.close();
+            dialog.remove();
+            trigger?.remove();
+            status.textContent = 'Screenshot no longer available. Take a new screenshot.';
+        };
         if (this.dataset.image) this.image = setTimeout(clearImage, Number(this.dataset.image) * 1000);
         if (this.dataset.seconds) this.expiry = setTimeout(() => {
             this.disconnectedCallback();
@@ -1060,7 +1108,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
         this.timer = setInterval(() => {
             const server = window.sys?.core?.server;
             if (!server?.call || server.inFlight || document.hidden || !navigator.onLine ||
-                document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
+                document.querySelector('dialog[open]:not([data-screenshot])') || document.activeElement?.matches('input,textarea,select')) return;
             if (Date.now() >= until) clearInterval(this.timer);
             const dataset = {kind: 'player', object_id: this.dataset.player, feedback: 'none'};
             const request = new server.call({method: 'put', dataset, history: false});
@@ -1070,6 +1118,13 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
     }
 
     disconnectedCallback() {
+        if (this.capture?.open) {
+            const id = this.capture.dataset.screenshot;
+            queueMicrotask(() => {
+                if (this.constructor.preview === id && !document.querySelector('dialog[open][data-screenshot]'))
+                    this.constructor.preview = null;
+            });
+        }
         clearTimeout(this.image);
         clearTimeout(this.expiry);
         clearInterval(this.timer);
