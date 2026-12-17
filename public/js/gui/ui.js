@@ -424,6 +424,15 @@ document.addEventListener('click', function (event) {
         finish(token, ok) {
             if (!token || !pending.delete(token)) return;
             clearTimeout(token.slow);
+            if (ok === null) {
+                // A dismissed approval leaves the edit intact and has its own notice.
+                if (token.actionButton) markField(currentField(token.actionButton), '');
+                token.fields.forEach(([field]) => markField(currentField(field), 'changed'));
+                if (navigation && token.visible) navigation.failed = true;
+                if (!writesPending()) status(dirty.size ? 'changed' : '', dirty.size ? 'Unsaved changes' : '');
+                resumeNavigation();
+                return;
+            }
             if (token.actionButton) markField(currentField(token.actionButton), ok ? 'saved' : 'error');
             if (!ok && document.querySelector('footer.cmsStatusbar') && !document.querySelector('.authCard')) {
                 const url = new URL(token.url || location.href);

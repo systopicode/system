@@ -103,6 +103,57 @@ final class LocalApprovals
         return $keys;
     }
 
+    public static function directoryTag(int $actor, int $until): string
+    {
+        if (!self::$url || self::$setup) throw new \DomainException();
+        return self::offerTag("directory\n$actor\n$until");
+    }
+
+    /** Bind the directory selection to this project, inviter and recipient. */
+    public static function recipientOffer(int $actor, int $id, string $email): string
+    {
+        if (!self::$url || self::$setup || $actor === $id || $id <= 1) throw new \DomainException();
+        $expires = time()+300;
+        return $expires.'.'.self::offerTag("invite\n$actor\n$id\n$email\n$expires");
+    }
+
+    public static function verifyRecipient(int $actor, string $ref, string $offer): void
+    {
+        $data = json_decode($ref,true,4,JSON_THROW_ON_ERROR);
+        $id = $data['actor'] ?? null;
+        $email = $data['email'] ?? null;
+        if (!is_int($id) || $actor === $id || $id <= 1 || !is_string($email)
+            || !preg_match('/^(\d+)\.([a-f0-9]{64})$/D',$offer,$parts)
+            || (int)$parts[1] <= time()
+            || !hash_equals(self::offerTag("invite\n$actor\n$id\n$email\n".$parts[1]),$parts[2])) throw new \DomainException();
+    }
+
+    public static function record(int $actor,string $action,string $ref,string $result): bool
+    {
+        if (!self::$directory || !is_file(self::$directory.'/authority.db')) return false;
+        try {
+            require_once dirname(__DIR__,2).'/approvals/Authority.php';
+            (new Authority(self::$directory))->audit($actor,'','cms.'.$action,$ref,$result);
+            return true;
+        } catch (\Throwable) { return false; }
+    }
+
+    public static function prompt(int $actor,string $ref,bool $retry): bool
+    {
+        if (!self::$url || self::$setup || headers_sent()
+            || ($_SERVER['HTTP_X_FLUXO_APPROVAL']??'')!=='direct') return false;
+        $tag=self::directTag($actor,$ref);
+        header('Cache-Control: no-store');
+        header('X-Fluxo-Approval: '.$actor.'.'.$ref.'.'.$tag.'.'.($retry?'retry':'queued'));
+        return true;
+    }
+
+    public static function directTag(int $actor,string $ref): string
+    {
+        if (self::$setup || !self::$url || !preg_match('/^[0-9a-f]{64}$/D',$ref)) throw new \DomainException();
+        return self::offerTag("direct\n".$actor."\n".$ref);
+    }
+
     public static function publicKey(): string
     {
         return trim(file_get_contents(self::$directory.'/public.key'));

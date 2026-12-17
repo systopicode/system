@@ -4,10 +4,10 @@
 
 | Anlass | Was zu tun ist |
 | --- | --- |
-| Erstes vertrauenswürdiges Konto in einem neuen CMS-Projekt | Die Installation bereitet zwei Dateien nach Abschnitt 1 vor. Nur die erste Person braucht `activate.fluxo`. |
+| Erstes vertrauenswürdiges Konto in einem neuen CMS-Projekt | Beim Anlegen des ersten Kontos die private Datei `activate.fluxo` herunterladen. Sie gilt nur für den ersten Browser (Abschnitt 1). |
 | Weiterer Redakteur mit Freigaberechten | Unter **Profil → Sign-in & Security → Trusted people and devices → Open approvals → Trusted people** einladen. Browserkennung gemeinsam prüfen und bestätigen (Abschnitt 3). |
 | Neuer Browser oder neues Telefon | In diesem Browser **Trusted people and devices** öffnen und registrieren. Die Kennung auf einem bereits freigegebenen Gerät prüfen und bestätigen. |
-| Neuer PLAYER oder SERVER im bestehenden Projekt | Den geprüften öffentlichen Projektschlüssel verwenden. Die CMS-Ersteinrichtung bleibt bestehen. |
+| Neuer PLAYER oder SERVER im bestehenden Projekt | Unter **Open approvals → Public project key → Download public key** den öffentlichen Projektschlüssel laden und vor der Installation abgleichen. |
 | Inhalte als Entwurf bearbeiten | Für das reine Bearbeiten genügt der normale CMS-Zugang mit den passenden Rechten. |
 
 **Anmeldung und Freigabe.** Die Anmeldung öffnet das CMS. Bei der Registrierung lässt sich ein vorhandener Anmelde-Passkey für dieselbe Domain und dasselbe Projekt verwenden. Der Browser erzeugt zusätzlich im Hintergrund einen eigenen lokalen Schlüssel. Touch ID oder die Geräteentsperrung kann für beide Vorgänge verwendet werden. Ein neuer Anmelde-Passkey verleiht keine Freigaberechte.
@@ -22,19 +22,38 @@
 
 ## Änderungen bestätigen
 
-1. Den Entwurf wie gewohnt bearbeiten. Bei **Not saved yet** das Formular offen lassen und **Open approvals** wählen. Alternativ über **Profil → Sign-in & Security → Trusted people and devices** öffnen.
-2. Vorgang, Projekt und Ziel prüfen. Nur die eigene Anforderung mit dem registrierten Browser bestätigen. Eine unerwartete Anfrage ablehnen.
-3. Im ursprünglichen Tab dieselbe CMS-Aktion mit unveränderten Werten erneut auslösen, solange der Zähler läuft. Bei einer automatischen Feldspeicherung den unveränderten Inhalt erneut zum Speichern senden. Nur eine erfolgreiche Speichermeldung oder der erneut geladene Wert bestätigt die Änderung. Für einen geänderten Wert oder eine andere Seitenfassung neu anfordern.
+Bei einem lokal eingerichteten Projekt genügen die üblichen CMS-Rechte für die Website-Redaktion. Das gilt auch für das Veröffentlichen und Planen von Seiten, das Verschieben in den Papierkorb und das Ändern oder Löschen von Medien. Für Signage-Veröffentlichungen, Gerätebefehle, Konten, Rechte, geschützte Einstellungen und endgültiges Löschen von Seiten ist eine persönliche Freigabe erforderlich. Wer auch Website-Veröffentlichungen wie bisher absichern möchte, setzt vor dem Update `FLUXO_APPROVAL_STRICT=1`. Für den Standard die Variable ganz entfernen. Ein externer Dienst behält die strengere Regelung bei.
 
-Die Frist für diese CMS-Aktionen beträgt höchstens zwei Minuten ab Anforderung. Die Freigabe ist an Konto, Sitzung, Ziel und Änderung gebunden. Geheime Einstellungswerte und der HTML-Inhalt werden für den Abgleich im CMS verarbeitet und nicht in die Freigabeansicht übertragen. Signage-Wartungsaufträge laufen separat höchstens 40 Sekunden.
+1. Im freigegebenen Browser die Aktion ausführen. Wenn der Bestätigungsdialog erscheint, Vorgang, Projekt und Ziel prüfen. Nur die eigene Anforderung mit dem Passkey bestätigen.
+2. Das CMS sendet den bestätigten Vorgang einmal mit denselben Werten erneut. Bereits vorgemerkte Signage-Aufträge holt der SERVER selbst ab. Das Ergebnis im CMS bzw. in Signage prüfen.
+3. Bei **Not saved yet** das Formular offen lassen. **Open approvals** in einem zweiten Tab öffnen, die Anforderung prüfen und bestätigen. Nur bei diesem manuellen Ablauf dieselbe CMS-Aktion im ursprünglichen Tab unverändert wiederholen. Das kann etwa bei Dateiübertragungen oder externen Freigaben nötig sein.
 
-Bei eingerichteter oder vorbereiteter Freigabe prüfen unter anderem Seitenmenü und Seitenleiste die Veröffentlichung, Zeitplanung und direkte Feldänderungen an veröffentlichten Seiten. Weitere Prüfungen betreffen Seiten- und Medienzugriff, Medienquelle und Löschen, Domains, Weiterleitungen, Projekteinstellungen und automatische Bereinigung. Das ist keine pauschale Sperre aller Schreibzugriffe von Erweiterungen. Für bestehende Installationen vor dem Update die benötigten Rechte je Person prüfen. Neu hinzugekommene Rechte wie pages.live, pages.schedule, access.content oder settings.change werden bestehenden Konten nicht automatisch zugeteilt. Änderungen über die Vertrauensverwaltung oder den unten beschriebenen signierten Büroprozess vornehmen.
+Die Bestätigung gilt für Konto, Sitzung, Ziel und die angeforderten Werte. Bei geänderten Werten neu anfordern. Für CMS-Aktionen und Signage-Veröffentlichungen bleiben höchstens zwei Minuten, für Signage-Wartungsaufträge höchstens 40 Sekunden. Eine einzelne Bestätigung öffnet die Verwaltung der Freigaben nicht.
+
+### Zentrale Prüfung und Protokoll
+
+`ApprovalPolicy` entscheidet über die zusätzliche Bestätigung der angebundenen Aktionen. Paketentwickler können pro Panel mit `public const APPROVALS = ['rotate' => 'settings.change'];` eine geschützte Aktion vor dem Aufruf anmelden. Dafür ist eine eingerichtete Freigabe erforderlich. Bei Dateiübertragungen muss die Anwendung die zu prüfenden Inhalte selbst binden. Bei Änderungen innerhalb eines Ablaufs `Approval::change` vor dem ersten Schreibzugriff mit Ziel und Werten aufrufen. Neue Aktionen von Erweiterungen werden nicht automatisch klassifiziert. Bestehende Konten erhalten neue Freigaberechte nicht automatisch.
+
+Im Projektstamm zeigt `php vendor/systopic/system/approvals/office.php audit` die letzten 100 Einträge. Anfragen und Entscheidungen über die Referenz zuordnen. Das lokale Protokoll liegt in `.authority.approvals/authority.db`. Ist es noch nicht verfügbar, schreibt das CMS die Prüfentscheidung ins PHP-Fehlerprotokoll. Die Freigabe allein belegt keine erfolgreiche Ausführung. Dazu das Ergebnis im Zielsystem prüfen.
 
 ## 1. Im eigenen CMS einrichten
 
 Die lokale Freigabe befindet sich direkt im Profil unter **Sign-in & Security → Trusted people and devices**. Nur bei einem externen Freigabedienst öffnet **Manage approvals** ein separates Fenster.
 
 Voraussetzungen sind HTTPS, PHP 8.4 mit PDO SQLite, Sodium, OpenSSL und der Composer-Abhängigkeit lbuchs/webauthn. Das Projektverzeichnis oberhalb von public und config müssen für die Einrichtung durch PHP beschreibbar sein. Nur public im Web freigeben. Anwendungen unterschiedlicher Vertrauensstufen auf getrennten Origins betreiben. Der Freigabepfad trennt Projekte organisatorisch. JavaScript auf demselben Origin hat Zugriff auf denselben Browserspeicher.
+
+### Neue Installation
+
+1. Das Setup unter der endgültigen HTTPS-Adresse auf Port 443 öffnen. Das erste persönliche Administratorkonto mit E-Mail-Adresse anlegen. Das Setup bindet die Aktivierung an dieses Konto und speichert in `config/approvals.setup.json` die Zuordnung mit einem Prüfwert.
+2. **Download activate.fluxo** wählen, bevor die Seite verlassen wird. Der Download ist nur auf diesem Bildschirm verfügbar. Die Datei privat aufbewahren. Bei Verlust oder Ablauf die noch ungenutzte Einrichtung wie im nächsten Abschnitt neu vorbereiten.
+3. Innerhalb von 24 Stunden mit diesem Konto anmelden und **Profil → Sign-in & Security → Trusted people and devices** öffnen. Die Datei aus Finder oder Explorer auf den Einrichtungsbereich ziehen oder über **Choose activation file** wählen. Den Browsernamen prüfen und **Activate this browser** per Passkey bestätigen. Anschließend die verbrauchte Datei löschen.
+4. Der öffentliche Projektschlüssel bleibt erhalten. Unter **Open approvals → Public project key → Download public key** lässt er sich später erneut als `fluxo-project-public.key` herunterladen. Für weitere Browser die Anleitung in Abschnitt 3 verwenden. Den privaten Signierschlüssel ausschließlich im geschützten Projektverzeichnis und dessen verschlüsselter Sicherung aufbewahren.
+
+Die automatische Vorbereitung gilt für neue lokale Einrichtungen. Eine Wiederherstellung, eine bereits vorbereitete oder aktive Freigabe und ein konfigurierter externer Dienst behalten ihren eigenen Ablauf.
+
+### Bestehendes Projekt oder abgelaufene Erstaktivierung
+
+Eine aktive Installation samt `.authority.approvals/` und Pflichtmarker niemals durch eine neue Erstaktivierung ersetzen.
 
 1. Ein aktives persönliches CMS-Konto prüfen. Ohne Gruppenliste ist die Rolle cmsAdmin erforderlich. Alternativ die zulässigen Schreibgruppen in FLUXO_APPROVAL_GROUPS als kommagetrennte IDs eintragen. Das erste Konto verwaltet den Vertrauenskreis und erhält alle Freigaberechte dieses Projekts. CMS-Rechte gelten zusätzlich.
 2. Im Büro in einem leeren privaten Ordner außerhalb von Projekt und Git ausführen. Pfad zum SYSTEM-Paket, öffentliche Basisadresse inklusive Unterverzeichnis, Konto-ID und E-Mail anpassen.
@@ -69,7 +88,7 @@ Nur ausdrücklich angebundene Aktionen verwenden die Freigabe. Die Registrierung
 
 Bei getrenntem Betrieb im CMS zusätzlich `FLUXO_APPROVAL_REQUIRED=1` setzen und unabhängig von der Dienstadresse verwalten. Sonst bleibt bei fehlender Variable `FLUXO_APPROVAL_ORIGIN` für bestehende Installationen der bisherige CMS-Ablauf aktiv. Mit gesetzter Adresse oder gesetzter Pflicht scheitern geschützte CMS-Aktionen ohne funktionierende Freigabe. Für die angesprochenen Aktionen müssen Benutzer zur Freigabegruppe gehören. Redaktionelle Arbeit außerhalb dieser Aktionen braucht kein zusätzliches Gerät.
 
-Im Benutzerprofil unter **Security → Trusted people and devices** die Dienstadresse prüfen, **Open approvals** öffnen und Aktion, Ziel und Parameter vergleichen. Unbekannte Aufträge ablehnen. Eine bestätigte CMS-Aktion innerhalb von zwei Minuten im selben CMS-Fenster mit unveränderten Parametern wiederholen. Die Freigabe bindet die übertragenen Parameter. Eine Seiten-ID allein garantiert keinen unveränderten Seiteninhalt. Bei Signage holt der SERVER die Freigabe automatisch ab.
+Bei manueller Freigabe im Benutzerprofil unter **Security → Trusted people and devices** die Dienstadresse prüfen, **Open approvals** öffnen und Aktion, Ziel und Parameter vergleichen. Unbekannte Aufträge ablehnen. Eine bestätigte CMS-Aktion innerhalb von zwei Minuten im selben CMS-Fenster mit unveränderten Parametern wiederholen. Die Freigabe bindet die übertragenen Parameter. Eine Seiten-ID allein garantiert keinen unveränderten Seiteninhalt. Bei Signage holt der SERVER die Freigabe automatisch ab.
 
 Die Ansicht bleibt knapp fünf Minuten offen. **Lock** beendet den Zugriff sofort. Zum Fortsetzen **Open approvals** wählen und den Passkey bestätigen. Für jede Entscheidung wird der Passkey erneut abgefragt. **Decline** verwirft den Auftrag. Nach Ablehnung oder Ablauf die Aktion nur bei Bedarf neu im CMS starten. Für eine neue Anfrage ist eine neue Freigabe nötig.
 
@@ -93,8 +112,8 @@ Eine Instanz pro Projekt verwenden. Die konfigurierte Freigabeadresse kennzeichn
 
 In `contacts.json` im selben privaten Verzeichnis die zugehörigen Benachrichtigungsadressen als Zuordnung von Konto-ID zu E-Mail-Adresse hinterlegen, etwa `{"5":"team@example.invalid"}`. Für weitere Personen gilt die beim Einladen geprüfte Adresse. Den lokalen Mailtransport konfigurieren und `php office.php notify` jede Minute als Dienstkonto ausführen. Ohne den Auftrag verbleiben Benachrichtigungen in der Warteschlange. Die Benachrichtigungen enthalten keine Freigabelinks. Eine Freigabe erfordert einen registrierten Browser und einen Passkey. Der Code für die CMS-Anmeldung berechtigt zu keiner dieser Entscheidungen.
 
-1. Im CMS ein Konto anlegen oder auswählen und die nötige Schreibgruppe zuordnen. In der Kontoverwaltung **Manage trust** öffnen. Alternativ im eigenen Profil **Security → Trusted people and devices** wählen und die Konto-ID eingeben.
-2. Auf der bekannten Freigabeseite **Open approvals → Trusted people → Invite a person** wählen. Konto-ID, E-Mail und Projekt prüfen. Nur die benötigten Rechte auswählen, **Create invitation** wählen und mit Passkey bestätigen. Die Einladung ist 24 Stunden gültig. Personenverwaltung ist ein eigenes Recht. Niemand kann sich selbst einladen oder mehr Rechte vergeben als selbst vorhanden.
+1. In **Access → Users** ein aktives persönliches Konto mit gültiger E-Mail-Adresse auswählen. Standardmäßig braucht dieses Konto die Rolle **cmsAdmin** oder Superuser-Rechte. Wenn **FLUXO_APPROVAL_GROUPS** eingerichtet ist, braucht es Schreibzugriff auf mindestens eine der dort genannten Gruppen.
+2. Unter **General → Trusted access → Open approvals** ist diese Person vorausgewählt. Alternativ im eigenen Profil **Sign-in & Security → Trusted people and devices → Open approvals → Invite a person** öffnen und nach Name oder E-Mail suchen. Dafür sind Zugriff auf **Users** und das Freigaberecht **Manage trusted people** erforderlich. Nur benötigte Rechte markieren, **Create invitation** wählen und per Passkey bestätigen. Die Einladung gilt 24 Stunden. Wer **Manage trusted people** erhält, kann selbst Einladungen erstellen. Niemand kann sich selbst einladen oder mehr Rechte vergeben als selbst vorhanden. Der optional getrennt betriebene Freigabedienst hat kein CMS-Verzeichnis. Dort Konto-ID und E-Mail separat prüfen.
 3. Die eingeladene Person öffnet aus ihrem Profil die Freigabeseite und registriert einen Browser. Die Kennung ist fünf Minuten gültig. Die berechtigte Person prüft Konto und Rechte. Nur der neue Browser zeigt die vollständige Kennung. Persönlich oder über eine bekannte Telefonnummer die ersten 24 Zeichen vergleichen. Unter **Verify and approve** die letzten acht Zeichen von der Person erfragen, eingeben und mit dem eigenen Passkey bestätigen. Bei Abweichung abbrechen. Nach Ablauf zuerst **Open approvals** versuchen, falls die Freigabe schon erfolgt ist. Sonst mit **Start over** neu registrieren.
 4. Über **Cancel invitation** abbrechen oder über **Revoke access** die Person samt Browsern und offenen Aufträgen sperren. Nur Personen mit allen betroffenen Rechten können die Einladung bestätigen, zurückziehen oder den Zugriff entziehen. Bei geänderten Rechten erst entziehen und neu einladen. Eine Sperre im CMS allein ersetzt den Entzug im Freigabedienst nicht. Bereits abgeholte Signaturen können bis zum Ablauf gültig bleiben. Das gilt bei Wartung bis zu 40 Sekunden und bei Veröffentlichungen bis zu zwei Minuten.
 5. Bei Verlust aller Browser einer delegierten Person den Zugang entziehen und neu einladen. Für ein vom Büro verwaltetes Konto zuerst die Identität unabhängig prüfen. Im Projektstamm bzw. auf dem getrennten System über `php office.php reset BENUTZER_ID --revoke-all-devices` alle Browser des Kontos sperren. Anschließend den ersten Browser neu registrieren und mit `first` bestätigen. Eine neue Bürozuordnung nie durch Wiederverwendung einer alten Konto-ID herstellen.

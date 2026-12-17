@@ -9,7 +9,7 @@ fieldset{margin:1rem 0 0;padding:.3rem .8rem;border:1px solid #c8d3d8;border-rad
 fieldset label{display:flex;align-items:center;margin:0;gap:.65rem}
 input[type=checkbox]{width:1.25rem;margin:0;accent-color:#1e3944}
 #invitePanel summary{color:#1e3944;font-weight:650}
-article strong{display:block;font-size:1.125rem}
+article strong{font-size:1.0625rem}
 article small{color:#425762;font-variant-numeric:tabular-nums}
 article details{margin:.5rem 0;color:#425762}
 summary,button{cursor:pointer}
@@ -60,4 +60,22 @@ article pre{margin:.5rem 0}
 article details pre{background:#eff3f4;padding:.8rem;border-radius:.35rem;font-size:.86rem}
 @media(max-width:480px){#approvals{margin:1.25rem auto}body>header{padding:1rem}#invitePanel button{width:100%}}
 
-#actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem}
+#actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem;margin-top:1rem}
+#actions button{margin:0}
+#remaining{margin-right:auto;color:#425762;font-variant-numeric:tabular-nums}
+#filename{overflow-wrap:anywhere;min-width:0}
+#setup.is-dragging{outline:2px dashed currentColor;outline-offset:.25rem}
+.passkeyItemLabel small{display:block;color:#425762;white-space:pre-line}
+.passkeyItemHead{padding:.35rem 0}
+.passkeyItemFields code{overflow-wrap:anywhere}
+#key{margin-top:1rem}
+#empty strong{display:block}
+#session h3{margin:0}
+#invitePanel>summary strong{font-size:1.17rem;color:#172125}
+#invitePanel>summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+#invitePanel>summary .button{background:#e6edef;border-radius:.35rem;padding:.45rem .8rem}
+#invitePanel[open]>summary{border-bottom:1px solid #d5dee1}
+#key>details>summary{font-weight:600}
+.passkeyItem>summary{padding-left:1.2rem;text-indent:-1.2rem}
+.passkeyItem>summary small{text-indent:0}
+#key small{font-weight:400}

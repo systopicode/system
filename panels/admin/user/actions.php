@@ -4,6 +4,11 @@
 // Also the actions of the sections (their actions.php includes this one):
 // $this is the section then. The frame is the account's view, and so is its state.
 
+use Systopic\System\Auth\Approval;
+use Systopic\System\Auth\ApprovalAccounts;
+use Systopic\System\Auth\LocalApprovals;
+use Systopic\System\Controlmap\Access;
+use Systopic\System\Queries\UserAdmin\UserAdmin;
 use Systopic\System\Auth\Devices;
 use Systopic\System\Auth\Portrait;
 use Systopic\System\Auth\Session;
@@ -18,6 +23,22 @@ if (str_starts_with((string) $this->action, 'passkey')) {
 }
 
 switch ($this->action) {
+
+    case 'approvalCandidates':
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        $users = $this->account()->parent->child('access')?->child('users');
+        $until = (int)($_POST['until'] ?? 0);
+        $actor = (int)Session::id();
+        if (!$users || !Access::build($users) || !LocalApprovals::url() || LocalApprovals::setup()
+            || !Approval::link() || $until <= time() || $until > time()+300
+            || !hash_equals(LocalApprovals::directoryTag($actor,$until),(string)($_POST['directory'] ?? ''))) {
+            http_response_code(403);
+            exit;
+        }
+        $only = isset($_POST['recipient']) ? (int)$_POST['recipient'] : null;
+        echo json_encode(ApprovalAccounts::candidates(UserAdmin::of($this->scope),$actor,Session::isSuperuser(),$only), JSON_THROW_ON_ERROR);
+        exit;
 
 	case 'logout':
 		// signed out as a taken-on user: no way back for whoever signs in next

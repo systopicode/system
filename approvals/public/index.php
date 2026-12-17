@@ -112,7 +112,16 @@ try {
         default=>throw new DomainException(),
     };
     $enrolling=$operation==='enroll';
-    if (!$enrolling && $operation!=='open' &&
+    // The inline challenge grants no access to the approval session, list or management.
+    // Only the exact request issued to this CMS account can be signed.
+    if ($operation==='direct') {
+        if (!isset($localDirectory) || !$store) throw new DomainException();
+        if ($v['step']==='begin') {
+            $ref=$v['ref']??'';
+            if (!hash_equals(LocalApprovals::directTag($actor,$ref),$v['tag']??'')) throw new DomainException();
+            $order=json_decode($store->pendingBody($actor,$ref),true,12,JSON_THROW_ON_ERROR);
+        }
+    } elseif (!$enrolling && $operation!=='open' &&
         (($_SESSION['access']??null)!==[$actor,$id] || time()>=($_SESSION['until']??0))) {
         throw new DomainException();
     }
@@ -124,13 +133,19 @@ try {
     else $store->allowed($actor);
     $web = new WebAuthn('Fluxo',parse_url($origin,PHP_URL_HOST),['none'],true);
     if ($v['step']==='list') {
-        respond($store->listFor($actor,$id));
+        $list = $store->listFor($actor,$id);
+        if (isset($localDirectory, $list['people'])) {
+            $list['directory'] = LocalApprovals::directoryTag($actor,$_SESSION['until']);
+            $list['until'] = $_SESSION['until'];
+        }
+        respond($list);
     }
     if ($v['step']==='begin') {
         $op = $v['op'];
         $ref = $v['ref']??'';
-        if (!is_string($ref) || strlen($ref)>($op==='invite'?3072:128) || !in_array($op,['enroll','open','approve','revoke','sign','deny','invite','accept','withdraw'],true)) throw new DomainException();
+        if (!is_string($ref) || strlen($ref)>($op==='invite'?3072:128) || !in_array($op,['direct','enroll','open','approve','revoke','sign','deny','invite','accept','withdraw'],true)) throw new DomainException();
         if (in_array($op,['invite','accept','withdraw'],true)) $store->allowed($actor,'trust.manage');
+        if ($op==='invite' && isset($localDirectory)) LocalApprovals::verifyRecipient($actor,$ref,$v['recipientOffer'] ?? '');
         $choices=[];
         if ($op==='enroll' && isset($v['offer'])) {
             if (!isset($localDirectory)) throw new DomainException();
@@ -144,12 +159,14 @@ try {
         }
         $challenge = $web->getChallenge()->getBinaryString();
         $_SESSION['request'] = [$actor,$id,$op,$ref,$challenge,time()+120,$choices];
-        respond(['options'=>$options->publicKey]);
+        respond(['options'=>$options->publicKey] + ($op==='direct'
+            ? ['order'=>$order,'title'=>Authority::PERMISSIONS[$order['action']]] : []));
     }
     $request=$_SESSION['request']??null;
     unset($_SESSION['request']);
     if (!$request || $v['step']!=='finish' || [$actor,$id]!==array_slice($request,0,2) || time()>=$request[5]) throw new DomainException();
     [,,$op,$ref,$challenge]=$request;
+    if (($op==='direct' || isset($v['direct'])) && ($op!=='direct' || ($v['direct']??null)!==$ref)) throw new DomainException();
     $client = binary($v['client']);
     $claims = json_decode($client,true,8,JSON_THROW_ON_ERROR);
     if ($claims['origin']!==$origin || ($claims['crossOrigin']??false)!==false || isset($claims['topOrigin'])) throw new DomainException();
@@ -179,8 +196,9 @@ try {
         $_SESSION['access']=[$actor,$id];
         $_SESSION['until']=time()+300;
         $store->audit($actor,$id,$op,'','ok');
+        respond(['ok'=>true,'publicKey'=>trim(file_get_contents($dir.'/public.key'))]);
     } else {
-        $store->decide($actor,$id,$op,$ref);
+        $store->decide($actor,$id,$op==='direct'?'sign':$op,$ref);
     }
     respond(['ok'=>true]);
 } catch (Throwable $e) {

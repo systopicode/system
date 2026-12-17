@@ -491,10 +491,43 @@ sys.core.server.call = function (data) {
         var actionButton = call.event?.element?.closest?.('button[data-loading]');
         if (actionButton && !actionButton.disabled && !actionButton.matches('[role=tab],.cmsBoxMore,.summaryToggle')) actionButton.classList.add('loading');
         var xhr = new XMLHttpRequest();
+        let reviewing = false, retriedApproval = false;
+        let payload, contentType;
+        const finishRequest = () => {
+            actionButton?.classList.remove('loading');
+            window.cmsFeedback?.finish(feedbackToken, feedbackOk);
+            sys.core.server.settled();
+        };
         xhr.onreadystatechange = () => {
 
             if (xhr.readyState === XMLHttpRequest.DONE) {
                 if (xhr.status === 200) {
+                    const review = xhr.getResponseHeader('X-Fluxo-Approval');
+                    if (review && !retriedApproval && window.fluxoReview) {
+                        if (review.endsWith('.queued')) {
+                            // Signage already queued the order. Repeating it would create another version.
+                            window.fluxoReview(review);
+                        } else if (review.endsWith('.retry')) {
+                            reviewing = true;
+                            window.fluxoReview(review).then(approved => {
+                                if (!approved) {
+                                    feedbackOk = null; // No write was attempted after the review.
+                                    if (backupStep) sys.core.server.backupBusy = false;
+                                    if (failFunc) failFunc(xhr);
+                                    finishRequest();
+                                    return;
+                                }
+                                retriedApproval = true;
+                                reviewing = false;
+                                // Same bytes and callbacks, once. The server verifies the signed intent again.
+                                openRequest();
+                                xhr.setRequestHeader('X-Fluxo-Approval-Retry', review.split('.')[1]);
+                                if (contentType) xhr.setRequestHeader('Content-Type', contentType);
+                                xhr.send(payload);
+                            });
+                            return;
+                        }
+                    }
                     var responseStr = sys.core.server.stripDebug(xhr.responseText);
                     try {
                         // A php file saved with a BOM prints three bytes before
@@ -651,9 +684,7 @@ sys.core.server.call = function (data) {
         // aborted, or a command threw: whoever waits for quiet sees the page
         // as this answer left it, and never waits for good.
         xhr.addEventListener('loadend', () => {
-            actionButton?.classList.remove('loading');
-            window.cmsFeedback?.finish(feedbackToken, feedbackOk);
-            sys.core.server.settled();
+            if (!reviewing) finishRequest();
         });
 
         if (call.event) {
@@ -737,6 +768,13 @@ sys.core.server.call = function (data) {
                 l('XHR:' + method.toUpperCase() + ' sent to ' + xhrRootHref + ' - no event involved');
             }
         };
+        const openRequest = () => {
+            xhr.open(method, xhrRootHref, true);
+            xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+            if (!retriedApproval && window.fluxoReview && call.binary === null && !call.data.files)
+                xhr.setRequestHeader('X-Fluxo-Approval', 'direct');
+            for (const [name,value] of Object.entries(sys.core.server.headersFor(method))) xhr.setRequestHeader(name,value);
+        };
         const sendRequest = () => {
         // A GET is a navigation here (anchor click, form with method get),
         // and a navigation is what the server diffs. Name the state this
@@ -762,22 +800,17 @@ sys.core.server.call = function (data) {
             xhrRootHref = sys.http.diffUrl(xhrRootHref);
         }
 
-        xhr.open(method, xhrRootHref, true);
-        xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
-        var extraHeaders = sys.core.server.headersFor(method);
-        for (var headerName in extraHeaders) {
-            xhr.setRequestHeader(headerName, extraHeaders[headerName]);
-        }
+        openRequest();
         feedbackToken = window.cmsFeedback?.begin(call, method);
         sys.core.server.inFlight++;
         if (!call.background) sys.core.server.showBusy();
         switch (method) {
             case 'get':
                 // anchors and forms with method get
-                xhr.setRequestHeader('Content-type', 'application/json; charset=utf-8');
+                xhr.setRequestHeader('Content-type', contentType = 'application/json; charset=utf-8');
                 // xhr.setRequestHeader('Debug-mode', 'append'); // kommt nicht an (php headers_list())
                 // p("'Debug-mode', 'append'");
-                // xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+                // xhr.setRequestHeader("Content-Type", contentType = "application/x-www-form-urlencoded");
                 xhr.send();
                 log();
                 // lt('stack');
@@ -790,8 +823,8 @@ sys.core.server.call = function (data) {
             case 'post':
                 // forms with method post
                 if (!call.data.files) {
-                    xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-                    xhr.send(obj.getQueryString(call.data.post));
+                    xhr.setRequestHeader("Content-Type", contentType = "application/x-www-form-urlencoded");
+                    xhr.send(payload = obj.getQueryString(call.data.post));
                     log();
 				} else {
 					// file upload – use original field names (event_image, event_header_image, file[], etc.)
@@ -818,8 +851,8 @@ sys.core.server.call = function (data) {
                 // dataset based calls -> send everything
                 var json = JSON.stringify(call.data);
                 if (call.binary === null) {
-                    xhr.setRequestHeader('Content-type', 'application/json; charset=utf-8');
-                    xhr.send(json);
+                    xhr.setRequestHeader('Content-type', contentType = 'application/json; charset=utf-8');
+                    xhr.send(payload = json);
                     log();
                 } else {
                     var jsonBuf = (new TextEncoder()).encode(json);

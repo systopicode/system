@@ -1,16 +1,15 @@
-<main class="fieldGrid is-stack">
+<main class="fieldGrid is-stack cmsBoxBody">
 <p class="cmsHint" id="account"></p>
-<div id="note" role="status" hidden></div>
-<div id="key" hidden><label class="field"><span>Public project key</span><input type="text" id="projectKey" readonly></label></div>
+<div id="note" class="cms message" role="status" hidden></div>
 <section id="launch" hidden><h2>Start in your CMS</h2><p>Open your profile and select <strong>Sign-in &amp; Security → Trusted people and devices</strong>.</p></section>
 <section id="new" hidden>
 <div class="fieldGrid is-stack">
 <div hidden id="setup">
-    <p class="cmsHint"><span>Choose your private <strong>activate.fluxo</strong> file to approve the first browser.</span></p>
+    <p class="cmsHint"><span>Choose or drop your private <strong>activate.fluxo</strong> file here. It works once, for the first browser.</span></p>
     <div class="cmsBoxActions is-start">
         <button type="button" class="button secondary" id="chooseFile"><i class="cmsIcon cmsIcon-folder-open" aria-hidden="true"></i>Choose activation file</button>
         <input type="file" id="activation" accept=".fluxo" aria-label="Activation file" hidden>
-        <span id="filename" class="tagsHint" role="status"></span>
+        <span id="filename" role="status"></span>
     </div>
 </div>
 <div id="registrationHelp"><p class="cmsHint">Register this browser, then verify its ID with a trusted person or on a browser you already approved.</p></div>
@@ -35,18 +34,56 @@
 <footer class="buttons"><button class="button secondary" id="cancel" type="button">Cancel</button>
 <button class="button submit" id="proceed" form="decisionForm" value="ok">Verify with passkey</button></footer>
 </section></dialog>
-<div id="session" hidden>
-<div class="fieldGrid is-stack"><section><h2>Pending actions</h2><p class="cmsHint">Check the destination. Decline unexpected requests. After approval, repeat the CMS action in the original tab.</p><div id="requests"></div></section>
-<section id="management" hidden>
-<h2>Trusted people</h2>
-<p class="cmsHint">Verify each browser ID directly with the person you invite. Invitations expire after 24 hours.</p>
-<details id="invitePanel"><summary><i class="cmsIcon cmsIcon-plus" aria-hidden="true"></i> Invite a person</summary><div class="fieldGrid is-stack">
-<label class="field"><span>CMS account ID</span><input type="text" id="subject" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
-<label class="field"><span>Email</span><input id="email" type="email" maxlength="254" required></label>
-<fieldset id="permissions"><legend>Permissions</legend></fieldset>
-<p class="cmsHint" id="inviteHint">Select only the permissions this person needs. Managing trusted people also allows invitations.</p><p id="inviteError" role="alert" hidden></p><div class="cmsBoxActions"><button type="button" class="button submit" id="invite">Create invitation</button></div></div></details>
-<div id="people"></div></section>
-<section><h2>Browsers</h2><p class="cmsHint">Remove access for browsers you no longer use.</p><div id="devices"></div></section></div>
+<div id="session" class="passkeys" hidden>
+    <div class="userDevice" id="empty" hidden>
+        <i class="cmsIcon cmsIcon-circle-check" aria-hidden="true"></i>
+        <span class="passkeyItemLabel"><strong>No pending actions.</strong><small id="context"></small></span>
+    </div>
+    <section id="pending" hidden>
+        <h3>Pending actions</h3>
+        <p class="cmsHint">Check the destination. Decline any request you didn’t make.</p>
+        <div id="requests"></div>
+    </section>
+    <section id="management" hidden>
+        <details id="invitePanel">
+            <summary><strong>Trusted people</strong><span class="button secondary"><i class="cmsIcon cmsIcon-plus" aria-hidden="true"></i><span id="inviteLabel">Invite a person</span></span></summary>
+            <div class="fieldGrid is-stack">
+                <div id="picker" hidden>
+                    <label class="field"><span>Person</span><input type="search" id="search" placeholder="Search by name or email" autocomplete="off"></label>
+                    <div class="cmsChoices accountChoices" id="candidates" role="group" aria-label="People"></div>
+                    <p class="cmsHint" id="noMatch" role="status" hidden></p>
+                </div>
+                <div id="manual" hidden>
+                    <label class="field"><span>CMS account ID</span><input type="text" id="subject" inputmode="numeric" pattern="[1-9][0-9]*" required></label>
+                    <label class="field"><span>Email</span><input id="email" type="email" maxlength="254" required></label>
+                </div>
+                <div id="selected" class="userDevice" hidden>
+                    <i class="cmsIcon cmsIcon-user" aria-hidden="true"></i>
+                    <span class="passkeyItemLabel"><strong id="personName"></strong><small id="personEmail"></small></span>
+                    <button class="button secondary" type="button" id="changePerson">Change</button>
+                </div>
+                <fieldset id="permissions" hidden><legend>What can this person approve?</legend></fieldset>
+                <p class="cmsHint" id="inviteHint" hidden>Invitations expire after 24 hours. Verify the browser ID with the person before granting access.</p>
+                <p id="inviteError" role="alert" hidden></p>
+                <div class="cmsBoxActions" id="inviteActions" hidden><button type="button" class="button submit" id="invite">Create invitation</button></div>
+            </div>
+        </details>
+        <div id="people"></div>
+    </section>
+    <section id="browsers"><h3>Browsers</h3><div id="devices"></div></section>
+</div>
+<div class="passkeys" id="key" hidden>
+    <details class="passkeyItem">
+        <summary><i class="cmsIcon cmsIcon-key" aria-hidden="true"></i>
+            <span class="passkeyItemLabel"><strong>Public project key</strong><small>For SERVER and PLAYER setup</small></span>
+            <i class="cmsIcon cmsIcon-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <div class="passkeyItemFields">
+            <input type="text" id="projectKey" aria-label="Public project key" readonly>
+            <p class="cmsHint">You can download this key again under Open approvals.</p>
+            <div class="passkeyButtons"><button type="button" class="button secondary" id="downloadKey"><i class="cmsIcon cmsIcon-download" aria-hidden="true"></i>Download public key</button></div>
+        </div>
+    </details>
 </div>
 </main>
 <footer id="actions" hidden>

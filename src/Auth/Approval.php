@@ -12,9 +12,8 @@ final class Approval
         if (!$origin || (!LocalApprovals::enabled() && !preg_match('~^https://[a-z0-9.-]+$~D',$origin))) return null;
         $identity = Session::current();
         if (!$identity->isActive || $identity->recovery || !$identity->id) return null;
-        $config = getenv('FLUXO_APPROVAL_GROUPS');
-        if ($config !== false && !preg_match('/^[1-9][0-9]*(,[1-9][0-9]*)*$/D',$config)) return null;
-        $groups = $config === false ? [] : array_map('intval',explode(',',$config));
+        $groups = self::groups();
+        if ($groups === null) return null;
         if (!self::eligible($identity->writeGroupIds,$groups,Session::hasRole('cmsAdmin'))) return null;
         if ($setup=LocalApprovals::setup()) {
             if ($identity->id!==$setup->actor || strcasecmp((string)$identity->user?->email,$setup->email)!==0) return null;
@@ -32,6 +31,13 @@ final class Approval
             : $link;
     }
 
+    public static function groups(): ?array
+    {
+        $config = getenv('FLUXO_APPROVAL_GROUPS');
+        if ($config !== false && !preg_match('/^[1-9][0-9]*(,[1-9][0-9]*)*$/D',$config)) return null;
+        return $config === false ? [] : array_map('intval',explode(',',$config));
+    }
+
     public static function eligible(array $writes, array $groups, bool $admin): bool
     {
         return $groups ? (bool) array_intersect($writes,$groups) : $admin;
@@ -41,6 +47,15 @@ final class Approval
     public static function required(): bool
     {
         return LocalApprovals::enabled() || getenv('FLUXO_APPROVAL_ORIGIN')!==false || getenv('FLUXO_APPROVAL_REQUIRED')==='1';
+    }
+
+    private static function audit(string $action, string $result, string $ref=''): void
+    {
+        // Never log the body, credential, email, activation file or a request URL.
+        if (!preg_match('/^[a-zA-Z.]{1,80}$/D',$action)) $action='unknown';
+        $actor=(int)Session::id();
+        if (LocalApprovals::enabled() && LocalApprovals::record($actor,$action,$ref,$result)) return;
+        error_log("fluxo approval actor=$actor action=$action result=$result ref=$ref");
     }
 
     private static function setupMessage(): string
@@ -53,7 +68,7 @@ final class Approval
     /** Bind private values to this session without forwarding credentials or source HTML. */
     public static function change(string $action, array $target, mixed $values): bool
     {
-        if (!self::required()) return true;
+        if (!ApprovalPolicy::needsConfirmation($action)) return true;
         if (session_status() !== PHP_SESSION_ACTIVE) {
             \message::error('Sign in again before requesting approval.');
             return false;
@@ -65,9 +80,10 @@ final class Approval
 
     public static function confirmed(string $action, array $target): bool
     {
-        if (!self::required()) return true;
+        if (!ApprovalPolicy::needsConfirmation($action)) return true;
         if (LocalApprovals::setup()) {
             unset($_SESSION['fluxoApprovals']);
+            self::audit($action,'setup-required');
             \message::error(self::setupMessage());
             return false;
         }
@@ -81,8 +97,16 @@ final class Approval
             $intent = ['purpose'=>'system.action','actor'=>$actor,'action'=>$action,'target'=>$target];
             $hash = hash('sha256',json_encode($intent,JSON_THROW_ON_ERROR));
             $pending = $_SESSION['fluxoApprovals'] ?? [];
-            foreach ($pending as $k=>$row) if ($row['expires'] <= $now) unset($pending[$k]);
+            foreach ($pending as $k=>$row) if ($row['expires'] <= $now) {
+                self::audit(json_decode($row['body'],true)['action'] ?? 'unknown','expired',hash('sha256',$row['body']));
+                unset($pending[$k]);
+            }
             $_SESSION['fluxoApprovals'] = $pending;
+            $retry = $_SERVER['HTTP_X_FLUXO_APPROVAL_RETRY'] ?? null;
+            if ($retry !== null && (!isset($pending[$hash]) ||
+                !hash_equals(hash('sha256',$pending[$hash]['body']),$retry))) {
+                throw new \RuntimeException('Request expired or changed.');
+            }
             if (isset($pending[$hash])) {
                 $body = $pending[$hash]['body'];
                 $order = json_decode($body,true,16,JSON_THROW_ON_ERROR);
@@ -95,40 +119,54 @@ final class Approval
                 $reply=self::exchange(['read'=>hash('sha256',$body)]);
                 if (($reply['declined']??false)===true) {
                     unset($_SESSION['fluxoApprovals'][$hash]);
+                    self::audit($action,'declined',hash('sha256',$body));
                     \message::error('This request was declined. Nothing changed. Repeat the action to request a new approval.');
                     return false;
                 }
                 if (self::verifiedProof($body,$reply) !== null && time() < $pending[$hash]['expires']) {
                     unset($_SESSION['fluxoApprovals'][$hash]);
+                    self::audit($action,'authorised',hash('sha256',$body));
                     return true;
                 }
+                $direct=LocalApprovals::prompt($actor,hash('sha256',$body),true);
             } else {
                 if (count($pending)>=12) throw new \RuntimeException('Too many requests.');
                 $body = json_encode($intent+['id'=>bin2hex(random_bytes(16)),'issued'=>$now,'expires'=>$now+120],
                     JSON_FORCE_OBJECT|JSON_THROW_ON_ERROR);
-                self::submit($body);
+                $direct=self::submit($body);
                 $_SESSION['fluxoApprovals'][$hash] = ['expires'=>$now+120,'body'=>$body];
             }
+            // A direct prompt is pending. The client resumes only with a verified proof.
+            if ($direct) return false;
             // Keep the original form open. A pending write must never look like a successful save.
             $url = htmlspecialchars((string) self::reviewUrl(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $seconds = max(0, $_SESSION['fluxoApprovals'][$hash]['expires'] - time());
-            \message::error('Not saved yet. <a target="_blank" rel="noopener noreferrer" href="'.$url.'">Open approvals</a> in a new tab. '
+            $pendingText = $action==='signage.manage' && ($target['change']??'')==='Create connection link'
+                ? 'Approval required to create the connection link.' : 'Not saved yet.';
+            \message::error($pendingText.' <a target="_blank" rel="noopener noreferrer" href="'.$url.'">Open approvals</a> in a new tab. '
                 .'Check the request, approve it and repeat the same action here within '.$seconds.' seconds.');
         } catch (\RuntimeException|\JsonException) {
+            self::audit($action,'blocked');
             \message::error('This action requires an authorised device and an available approval service.');
         }
         return false;
     }
 
-    public static function submit(string $body): void
+    public static function submit(string $body): bool
     {
         if (LocalApprovals::setup()) throw new \RuntimeException(self::setupMessage());
         $request = json_decode($body,true,16,JSON_THROW_ON_ERROR);
         if (!self::link() || ($request['actor'] ?? null) !== Session::id()) {
             throw new \RuntimeException('Approval unavailable for this account.');
         }
-        $reply = self::exchange(['submit'=>base64_encode($body)]);
+        try {
+            $reply = self::exchange(['submit'=>base64_encode($body)]);
+        } catch (\RuntimeException $error) {
+            self::audit($request['action'] ?? 'unknown','unavailable',hash('sha256',$body));
+            throw $error;
+        }
         if (($reply['id'] ?? '') !== hash('sha256',$body)) throw new \RuntimeException('Approval request failed.');
+        return LocalApprovals::prompt($request['actor'],$reply['id'],$request['purpose']==='system.action');
     }
 
     public static function proof(string $body): ?string

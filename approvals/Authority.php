@@ -473,7 +473,7 @@ final class Authority
         $this->allowed($actor,$order['action']);
         $this->query('DELETE FROM requests WHERE expires<?', [$now-300]);
         $this->query('INSERT INTO requests VALUES(?,?,?,?,NULL)', [$id,$actor,$body,$expires]);
-        $this->audit($actor,'','request',$id,'pending');
+        $this->audit($actor,'','request.'.$order['action'],$id,'pending');
         return $id;
     }
 
@@ -499,6 +499,17 @@ final class Authority
         return $row['signature'];
     }
 
+    public function pendingBody(int $actor,string $ref): string
+    {
+        $body = $this->query('SELECT body FROM requests WHERE actor=? AND id=? AND expires>? AND signature IS NULL',
+            [$actor,$ref,time()])->fetchColumn();
+        if (!$body || !hash_equals(hash('sha256',$body),$ref)) throw new DomainException('Request expired.');
+        $order=self::order($body);
+        if ($order['actor']!==$actor) throw new DomainException();
+        $this->allowed($actor,$order['action']);
+        return $body;
+    }
+
     /** Caller verifies both the device signature and the WebAuthn assertion for this exact decision. */
     public function decide(int $actor, string $by, string $op, string $ref): void
     {
@@ -521,12 +532,7 @@ final class Authority
             } elseif ($op === 'revoke' && $by !== $ref) {
                 $q = $this->query("UPDATE devices SET status='revoked' WHERE actor=? AND id=? AND status='active'",[$actor,$ref]);
             } elseif ($op === 'sign') {
-                $body = $this->query('SELECT body FROM requests WHERE actor=? AND id=? AND expires>? AND signature IS NULL',
-                    [$actor,$ref,time()])->fetchColumn();
-                if (!$body || !hash_equals(hash('sha256',$body),$ref)) throw new DomainException('Request expired.');
-                $order=self::order($body);
-                if ($order['actor']!==$actor) throw new DomainException();
-                $this->allowed($actor,$order['action']);
+                $body=$this->pendingBody($actor,$ref);
                 $sig = sodium_crypto_sign_detached("fluxo-approval-v1\n".$body, file_get_contents($this->dir.'/sign.key'));
                 $q = $this->query('UPDATE requests SET signature=? WHERE id=? AND expires>? AND signature IS NULL',[bin2hex($sig),$ref,time()]);
             } elseif ($op === 'deny') {

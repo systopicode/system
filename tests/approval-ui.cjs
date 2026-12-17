@@ -4,6 +4,7 @@ const origin='https://approval.test';
 const integrated=process.argv.includes('--local'),base=integrated?'/project/fluxo-approvals/':'/';
 const env={...process.env};
 const setup=process.argv.includes('--activate');
+const pairing=process.argv.includes('--connection');
 let firstLink;
 if(!integrated)Object.assign(env,{FLUXO_AUTHORITY_DIR:root,FLUXO_AUTHORITY_ORIGIN:origin});
 const cli=(...args)=>cp.execFileSync('php',[process.cwd()+'/approvals/office.php',...args],{cwd:root,env,encoding:'utf8'});
@@ -19,7 +20,16 @@ if(integrated){
   firstLink=JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:'{"profile":true}',encoding:'utf8'})).url;
   assert(firstLink.startsWith(origin+base+'#5/setup/'));
  }else cli('setup',origin+'/project/',5,'admin@example.invalid');
- serverArgs=['-t',root+'/public',root+'/public/index.php'];
+ if(pairing){
+  const fixture=require('path').resolve('../signage/server/tests/smoke_connection.php');
+  fs.writeFileSync(root+'/public/router.php',`<?php
+   if($_SERVER['REQUEST_URI']==='/project/admin/signage/devices/createPairingLink'){
+    define('APPROVAL_TEST_ROOT',dirname(__DIR__));
+    require ${JSON.stringify(fixture)};
+   }
+   require __DIR__.'/index.php';`);
+ }
+ serverArgs=['-t',root+'/public',root+'/public/'+(pairing?'router.php':'index.php')];
 }else{
 fs.writeFileSync(root+'/rights.json',JSON.stringify({5:['reload','trust.manage','pages.publish']}));
 env.FLUXO_APPROVAL_TOKEN='a'.repeat(64);
@@ -47,11 +57,16 @@ let log='';server.stderr.on('data',v=>log+=v);
    });
    await route.fulfill(res);
   });
+  if(integrated)await p.route(origin+'/project/admin/user/security/approvalCandidates',async route=>{
+   const data=Object.fromEntries(new URLSearchParams(route.request().postData()));
+   const body=cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],{env,cwd:root,input:JSON.stringify(data),encoding:'utf8'});
+   await route.fulfill({contentType:'application/json',body});
+  });
   if(firstLink && process.argv.includes('--profile')){
    const url=origin+'/project/admin/user/security/';
    let html='';
    const style=fs.readdirSync('public/css').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('public/css/'+f,'utf8')).concat(fs.readFileSync('panels/admin/user/profile.css','utf8')).join('\n').replace(/url\("\.\.\/icons\/tabler\/([\w-]+)\.svg"\)|url\([^)]*\)/g,(_,name)=>
-    ['shield-check','folder-open','lock-open','lock','check','user-key','password','user-scan','plus','trash','chevron-down'].includes(name)
+    ['x','shield-check','folder-open','lock-open','lock','check','user-key','password','user-scan','plus','trash','chevron-down','chevron-right','key','device-desktop','circle-check','user','download','link','copy','refresh','exclamation-circle'].includes(name)
       ? 'url(data:image/svg+xml;base64,'+fs.readFileSync('public/icons/tabler/'+name+'.svg').toString('base64')+')':'none');
    const loader=fs.readFileSync('public/js/gui/approvals.js','utf8');
    await p.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"><div class="profileGrid" data-account-area="security">'+html+'</div></section><script>'+loader+'</script>'}));
@@ -94,12 +109,152 @@ let log='';server.stderr.on('data',v=>log+=v);
    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.click('#approval-chooseFile')]);
    await chooser.setFiles(root+'/office/activate.fluxo');
    assert.equal(await p.locator('#approval-filename').innerText(),'activate.fluxo');
+   const drop=bytes=>p.evaluate(bytes=>{
+    const dt=new DataTransfer();
+    dt.items.add(new File([bytes],'activate.fluxo'));
+    const button=document.querySelector('#approval-chooseFile');
+    for(const type of ['dragover','drop'])if(button.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:dt})))throw Error(type);
+   },bytes);
+   await drop('wrong');
+   assert.equal(await p.innerText('#approval-filename'),'');
+   await drop(fs.readFileSync(root+'/office/activate.fluxo','utf8'));
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+    assert.equal(await p.innerText('#approval-filename'),'activate.fluxo');
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.screenshot({path:root+'/drop'+width+'.png'});
+   }
    await p.locator('#approval-register').click();
    await p.locator('#approval-reference').waitFor();
    assert((await p.locator('#approval-projectKey').inputValue()).includes(fs.readFileSync(root+'/.authority.approvals/public.key','utf8')));
    const credentials=async()=>(await c.send('WebAuthn.getCredentials',{authenticatorId})).credentials;
    assert.equal((await credentials()).length,1);
    assert(await p.locator('#approval-unlock').isVisible());
+   if(pairing){
+    const area=origin+'/project/admin/signage/devices/';
+    await p.route(area,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+'</style><body class="cms"><div class="cmsMobileHeader"></div><section class="cms profile"></section><footer class="cmsStatusbar"><span class="cmsSaveState" hidden></span></footer><script>'+loader+'</script>'}));
+    await p.goto(area);
+    await p.evaluate(()=>window.$=()=>({keydown(){}}));
+    await p.addScriptTag({path:'public/js/gui/ui.js'});
+   }
+   await p.evaluate(()=>{
+    window.sys={core:{},http:{path2pathStr:()=>'',diffUrl:url=>url}};
+    window.obj={extend:Object.assign,getQueryString:()=>''};
+    window.l=()=>{};
+   });
+   await p.addScriptTag({path:'public/js/core/server/server.js'});
+   if(pairing){
+    await p.addScriptTag({path:'public/js/core/server/server.command.js'});
+    await p.evaluate(async()=>{
+     const view=document.querySelector('.profile');
+     const [{data}]=await (await fetch('./createPairingLink')).json();
+     view.innerHTML=data.html;
+     view.onclick=e=>{
+      const button=e.target.closest('button[data-on_click=createPairingLink]');
+      if(!button)return;
+      const call=new sys.core.server.call({method:'put'});
+      call.event={type:'click',target:button,element:button,data:{dataset:{...button.closest('.widget').dataset}}};
+      call.send({path:[],action:button.dataset.on_click}).done(result=>{view.innerHTML=result.error||result.html});
+     };
+    });
+    const button=p.getByRole('button',{name:'Get connection link'});
+    const grant=root+'/var/signage/pairing/1.json';
+    const sent=[];
+    p.on('response',resp=>{if(resp.url().endsWith('/createPairingLink'))sent.push(resp)});
+    for(const width of [1366,820,390]){
+     await p.setViewportSize({width,height:900});
+     await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+     await p.screenshot({path:root+'/connect'+width+'.png'});
+     if(width===1366)await button.click();else await button.tap();
+     await p.locator('#inline-decision[open]').waitFor();
+     assert.match(await p.innerText('#inline-decision'),/fluxo-1001/);
+     assert(!/fingerprint|createPairingLink|fixture-only/.test(await p.innerText('#inline-decision')));
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     await p.screenshot({path:root+'/review'+width+'.png'});
+     await p.click('#inline-cancel');
+     await p.waitForFunction(()=>sys.core.server.inFlight===0);
+     assert(!fs.existsSync(grant));
+     assert.equal(await p.locator('[data-client-action-messages] > .error').count(),0);
+     assert.equal(await button.getAttribute('data-save-state'),null);
+     assert(!/Not saved yet|new tab/.test(await sent.at(-1).text()));
+    }
+    await button.click();
+    await p.click('#inline-proceed');
+    await p.getByText('Copy connection link',{exact:true}).waitFor();
+    assert.equal(sent.length,5);
+    assert.deepEqual(await Promise.all(sent.map(async r=>!!(await r.request().headerValue('X-Fluxo-Approval-Retry')))),[false,false,false,false,true]);
+    const link=await p.getByLabel('Connection link',{exact:true}).inputValue();
+    const record=JSON.parse(fs.readFileSync(grant));
+    assert.equal(require('crypto').createHash('sha256').update(link.split('#1-')[1]).digest('hex'),record.hash);
+    assert.equal(await p.locator('[data-copy]').getAttribute('data-copy'),link);
+    assert.equal(p.context().pages().length,1);
+    for(const width of [1366,820,390]){
+     await p.setViewportSize({width,height:900});
+     await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+     assert(!/cancelled|new tab|Not saved yet/.test(await p.innerText('body')));
+     await p.screenshot({path:root+'/link'+width+'.png',mask:[p.locator('[readonly]')]});
+    }
+    await p.getByText('Use a code instead').click();
+    assert.match(await p.getByLabel('One-time code').inputValue(),/^1-\d{12}$/);
+    assert.deepEqual(errors,[]);
+    assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
+    console.log('PASS Signage connection widget, three cancellations, one approved link, one tab');
+    return;
+   }
+   const direct=data=>JSON.parse(cp.execFileSync('php',[process.cwd()+'/tests/local-approval-fixture.php'],
+    {env,cwd:root,input:JSON.stringify(data),encoding:'utf8'}));
+   let attempts=0,writes=0,request;
+   await p.route(url+'block',async route=>{
+    const req=route.request(),headers=req.headers();
+    const retry=headers['x-fluxo-approval-retry'];
+    const r=direct({direct:req.postDataJSON().user,retry});
+    attempts++;
+    if(r.allowed)writes++;
+    if(!retry)request=r.request;
+    await route.fulfill({contentType:'application/json',headers:r.request?{'X-Fluxo-Approval':request}:{},body:'[]'});
+   });
+   const trigger=()=>p.evaluate(()=>{
+    const call=new sys.core.server.call({method:'put',user:8});
+    call.send({path:[],action:'block'}).done(()=>window.completed=true);
+   });
+   for(const width of [390,820,1366]){
+    await p.setViewportSize({width,height:900});
+    await trigger();
+    await p.locator('#inline-decision[open]').waitFor();
+    assert.match(await p.innerText('#inline-decision'),/Block a user/);
+    assert(await p.evaluate(()=>document.querySelector('#inline-decision').scrollWidth<=document.querySelector('#inline-decision').clientWidth));
+    await p.screenshot({path:root+'/inline'+width+'.png'});
+    await p.click('#inline-cancel');
+    await p.waitForFunction(()=>sys.core.server.inFlight===0);
+    assert.equal(writes,0);
+   }
+   assert.equal(direct({direct:9,retry:request.split('.')[1]}).allowed,false);
+   await trigger();
+   await p.click('#inline-proceed');
+   await p.waitForFunction(()=>window.completed&&sys.core.server.inFlight===0);
+   assert.equal(attempts,5);
+   assert.equal(writes,1);
+   assert.equal(direct({direct:8,retry:request.split('.')[1]}).allowed,false);
+   assert.equal(await p.evaluate(request=>window.fluxoReview(request),request),false);
+   assert(cli('audit').includes('cms.users.blockUser'));
+   const queuedBody=Buffer.from(JSON.stringify({purpose:'signage.publication',actor:5,action:'publish',
+    id:'9'.repeat(32),server:2,target:'e'.repeat(64),version:4,contentHash:'a'.repeat(64),
+    issued:Math.floor(Date.now()/1000),expires:Math.floor(Date.now()/1000)+118})).toString('base64');
+   const queued=direct({submit:queuedBody});
+   let sent=0;
+   await p.route(url+'deliver',async route=>{
+    sent++;
+    await route.fulfill({contentType:'application/json',headers:{'X-Fluxo-Approval':queued.request},body:'[]'});
+   });
+   await p.evaluate(()=>{new sys.core.server.call({method:'put'}).send({path:[],action:'deliver'})});
+   await p.locator('#inline-decision[open]').waitFor();
+   assert.match(await p.innerText('#inline-decision'),/Version · 4/);
+   await p.click('#inline-proceed');
+   await p.locator('#inline-decision').waitFor({state:'detached'});
+   assert.equal(direct({payload:queuedBody}).signature.length,128);
+   assert.equal(sent,1);
    login.pem=login.pem.replace('MFk','AAk');
    await profile();
    await p.locator('#approval-name').waitFor();
@@ -108,14 +263,61 @@ let log='';server.stderr.on('data',v=>log+=v);
    await p.locator('#approval-devices article').first().waitFor();
    assert.equal((await credentials()).length,1);
    assert.match(await p.innerText('#approval-remaining'),/^Locks in 4:/);
+   const views=async name=>{
+    for(const width of [1366,820,390]){
+     await p.setViewportSize({width,height:900});
+     await p.evaluate(w=>{document.documentElement.dataset.mode=w===820?'dark':'light';document.querySelector('.profile').scrollTop=0;window.scrollTo(0,0)},width);
+     await p.waitForTimeout(160);
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' fits '+width);
+     await p.screenshot({path:root+'/'+name+width+'.png',fullPage:true});
+    }
+   };
+   await p.locator('#approval-empty').waitFor();
+   assert(await p.locator('#approval-account').isHidden());
+   assert(await p.locator('#approval-pending').isHidden());
+   await views('open');
+   await p.locator('#approval-devices summary').first().tap();
+   await p.locator('#approval-devices code').first().waitFor();
+   await p.locator('#approval-key summary').tap();
+   const [keyDownload]=await Promise.all([p.waitForEvent('download'),p.click('#approval-downloadKey')]);
+   assert.equal(fs.readFileSync(await keyDownload.path(),'utf8'),fs.readFileSync(root+'/.authority.approvals/public.key','utf8'));
    await p.screenshot({path:root+'/profile-open.png'});
-   await p.click('#approval-invitePanel summary');
-   await p.fill('#approval-subject','7');await p.fill('#approval-email','editor@example.invalid');
+   await p.locator('#approval-key summary').tap();
+   await p.locator('#approval-devices summary').first().tap();
+   await p.click('#approval-invitePanel > summary');
+   const choices=p.locator('#approval-candidates button:visible');
+   await choices.first().waitFor();
+   assert.equal(await choices.count(),2);
+   assert(await p.locator('#approval-subject').isHidden());
+   await views('picker');
+   await p.fill('#approval-search','no matching name');
+   assert.equal(await choices.count(),0);
+   assert(await p.locator('#approval-noMatch').isVisible());
+   await p.fill('#approval-search','BRANDT');
+   await choices.first().tap();
+   assert.equal(await p.innerText('#approval-personName'),'Ben <Brandt>');
+   await p.click('#approval-changePerson');
+   await p.fill('#approval-search','editor@');
+   assert.equal(await choices.count(),1);
+   await choices.first().tap();
+   assert.equal(await p.innerText('#approval-personName'),'Anna Keller');
+   assert(await p.locator('#approval-invite').isDisabled());
    await p.getByText('Signage',{exact:true}).click();
    await p.locator('#approval-permissions label[for="approval-role-reload"]').first().click();
    assert(await p.locator('#approval-permissions input[value=reload]').isChecked());
-   await p.screenshot({path:root+'/invite.png',fullPage:true});
+   assert(await p.locator('#approval-invite').isEnabled());
+   await views('invite');
+   await p.getByText('Signage',{exact:true}).click();
+   await views('selection');
    await p.click('#approval-invite');
+   await p.locator('#approval-people article').first().waitFor();
+   const pending=direct({direct:11});
+   assert(pending.request);
+   await p.locator('#approval-requests article').first().waitFor({timeout:8500});
+   assert(await p.locator('#approval-empty').isHidden());
+   await views('pending');
+   await p.getByText('Decline',{exact:true}).click();
+   await p.locator('#approval-empty').waitFor();
    for(const width of [1366,820,390]){
     await p.setViewportSize({width,height:900});
     await p.evaluate(w=>document.documentElement.dataset.mode=w===820?'dark':'light',width);
@@ -125,6 +327,19 @@ let log='';server.stderr.on('data',v=>log+=v);
     await p.screenshot({path:root+'/decision'+width+'.png'});
     await p.click('#approval-cancel');
    }
+   firstLink=null;
+   const other=await page(390);
+   const otherId=await other.innerText('#reference strong');
+   await p.getByText('Approve device',{exact:true}).waitFor({timeout:8500});
+   assert(!(await p.innerText('#approval-devices')).includes(otherId));
+   await views('devices');
+   await p.getByText('Approve device',{exact:true}).click();
+   await p.fill('#approval-suffix',otherId.slice(-8));
+   await p.click('#approval-proceed');
+   await p.getByText('Revoke',{exact:true}).waitFor();
+   await p.getByText('Revoke',{exact:true}).click();
+   await p.click('#approval-proceed');
+   await p.getByText('Revoke',{exact:true}).waitFor({state:'hidden'});
    const approvalCookie=async()=>(await p.context().cookies()).find(c=>c.name.startsWith('__Host-fluxoapproval'));
    const cookie=await approvalCookie();
    assert(cookie && cookie.secure && cookie.httpOnly && cookie.sameSite==='Strict');
@@ -145,9 +360,39 @@ let log='';server.stderr.on('data',v=>log+=v);
    assert.equal(await list(),403,'CMS cookie alone cannot list approvals');
    await p.click('#approval-lock');
    await p.locator('#approval-access').waitFor();
+   const editUrl=origin+'/project/admin/access/users/edit/general/?user_id=8';
+   const edit=direct({editor:true});
+   const editCss=fs.readFileSync('panels/admin/080_access/010_users/edit/user.css','utf8').replace(/^@import.*$/m,'');
+   await p.route(editUrl,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>'+style+editCss+'</style><body class="cms"><div class="cmsMobileHeader"></div><div class="cms cmslightbox userEdit" data-size="2"><section>'+edit.html+'</section></div><script>'+loader+'</script>'}));
+   await p.goto(editUrl);
+   await p.click('#approval-unlock');
+   await p.locator('#approval-selected').waitFor();
+   assert.equal(await p.innerText('#approval-personName'),'Ben <Brandt>');
+   assert(await p.locator('#approval-changePerson').isHidden());
+   assert(await p.locator('#approval-key').isHidden());
+   assert(!/editor@example/.test(await p.innerText('body')));
+   for(const width of [1366,820,390]){
+    await p.setViewportSize({width,height:900});
+    await p.evaluate(w=>{document.documentElement.dataset.mode=w===820?'dark':'light';document.querySelector('main.userEdit').scrollTop=9999},width);
+    await p.waitForTimeout(200);
+    assert(await p.evaluate(()=>[document.documentElement,document.querySelector('main.userEdit')].every(e=>e.scrollWidth<=e.clientWidth)));
+    await p.screenshot({path:root+'/editor'+width+'.png'});
+   }
+   await p.getByText('Signage',{exact:true}).tap();
+   await p.locator('#approval-permissions label[for="approval-role-reload"]').last().tap();
+   await p.tap('#approval-invite');
+   await p.locator('#approval-people article').first().waitFor();
+   assert.match(await p.innerText('#approval-people'),/person8@example.invalid/);
+   assert(!/editor@example/.test(await p.innerText('body')));
+   await p.getByText('Cancel invitation',{exact:true}).click();
+   await p.click('#approval-proceed');
+   await p.locator('#approval-selected').waitFor();
+   assert.equal(await p.innerText('#approval-personName'),'Ben <Brandt>');
+   await p.click('#approval-lock');
+   assert.equal(await p.locator('#approval-candidates button').count(),0);
    assert.deepEqual(errors,[]);
    assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
-   console.log('PASS profile, one existing passkey, approved key retained after login record changed');
+   console.log('PASS directory, invite from Access, withdraw, profile, one existing passkey, approved key retained after login record changed');
    return;
   }
   await p.goto(firstLink||origin+base+'#'+account);
@@ -226,10 +471,12 @@ let log='';server.stderr.on('data',v=>log+=v);
  await a.getByText('No pending actions.').waitFor();
  assert.equal((await exchange({read:accepted.id})).signature.length,128);
  await a.click('#invitePanel summary');
+ if(integrated){await a.locator('#candidates button').first().click()}else{
  await a.fill('#subject','5');await a.fill('#email','admin@example.invalid');
  await a.click('#invite');await a.locator('#inviteError').waitFor();
  assert((await a.innerText('#inviteError')).includes('yourself'));
  await a.fill('#subject','7');await a.fill('#email','editor@example.invalid');
+ }
  if(integrated)await a.getByText('Signage',{exact:true}).click();
  await a.check('#permissions input[value=reload]');
  await a.click('#invite');

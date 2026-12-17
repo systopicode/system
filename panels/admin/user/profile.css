@@ -668,3 +668,56 @@ body.cms .accountContent .accountSheetHeader { display:none; }
     .profile .accountHeader .accountAvatar { width:5rem; flex-shrink:0; }
     .profile .accountHeader .profileHead p { white-space:normal; overflow-wrap:anywhere; }
 }
+
+#approval-setup .cmsBoxActions { align-items: center; }
+#approval-filename { color: var(--cmsMuted); overflow-wrap: anywhere; min-width: 0; }
+#approval-setup.is-dragging { outline: 2px dashed currentColor; outline-offset: .25rem; }
+
+/* Approval lists use the same expandable rows as Passkeys. */
+fluxo-approvals [hidden] { display:none !important; }
+#approval-note { margin:0; }
+fluxo-approvals > main.fieldGrid { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+#approval-empty { padding:0; }
+#approval-empty > i { color:var(--cmsSuccess); }
+#approval-session > section, #approval-key { border-top:1px solid var(--cmsLine); padding-top:1rem; }
+#approval-session > section { margin-top:1rem; }
+#approval-session > section:first-of-type { margin:0; padding:0; border:0; }
+#approval-session h3, #approval-invitePanel > summary strong { margin:0; font-size:.9375rem; }
+#approval-pending > p { margin-top:.4rem; }
+#approval-session article + article { border-top:1px solid var(--cmsLine); }
+#approval-session .passkeyItemLabel small { white-space:pre-line; }
+#approval-session article:not(:has(.passkeyItem)) { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; padding:.75rem 0; }
+#approval-session article > .passkeyItemHead { flex:1 1 15rem; min-width:0; padding:0; }
+#approval-session article > details:not(.passkeyItem) { order:1; width:100%; min-width:0; }
+#approval-session article > details:not(.passkeyItem) summary { font-size:.8125rem; color:var(--cmsSubText); cursor:pointer; }
+#approval-session .passkeyButtons { margin-left:auto; }
+#approval-session .button, #approval-key .button { margin:0; }
+#approval-invitePanel > summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; list-style:none; cursor:pointer; }
+#approval-invitePanel > summary::-webkit-details-marker { display:none; }
+#approval-invitePanel[open] > summary i { transform:rotate(45deg); }
+#approval-invitePanel > div { margin-top:1rem; grid-template-columns:minmax(0,1fr); }
+#approval-permissions { min-width:0; padding:0; border:0; margin:0; }
+#approval-permissions legend { display:block; font-weight:600; color:var(--cmsSubText); font-size:.8125rem; }
+#approval-permissions summary { display:flex; align-items:center; justify-content:space-between; padding:.65rem 0; cursor:pointer; font-size:.875rem; font-weight:600; }
+#approval-permissions summary i { font-size:.75rem; color:var(--cmsMuted); }
+#approval-permissions details[open] summary i { transform:rotate(180deg); }
+#approval-devices code { font-size:.8125rem; }
+#approval-permissions details { border-bottom:1px solid var(--cmsLine); }
+#approval-permissions .cmsHint { padding:.3rem 0; color:var(--cmsTextColor); }
+#approval-inviteError { color:var(--cmsError); }
+#approval-key { margin-top:-.75rem; padding:0; }
+#approval-key summary { padding-bottom:0; }
+#approval-key details[open] summary { padding-bottom:.5rem; }
+#approval-key input { width:100%; margin:0; }
+#approval-remaining { font-variant-numeric:tabular-nums; }
+#approval-permissions summary small { margin-left:auto; margin-right:.6rem; font-weight:500; color:var(--cmsSubText); }
+#approval-selected { padding:0; }
+#approval-selected .passkeyItemLabel { flex:1; min-width:0; }
+#approval-selected .button { margin-left:auto; }
+#approval-candidates:empty { margin:0; }
+#approval-noMatch:not([hidden]) { margin-top:.5rem; }
+fluxo-approvals[data-recipient] #approval-management { border:0; padding:0; margin:0; }
+fluxo-approvals[data-recipient] #approval-invitePanel > div { margin:0; }
+fluxo-approvals.cmsBox { display:block; }
+fluxo-approvals.cmsBox > footer { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; margin-top:1rem; }
+fluxo-approvals.cmsBox > footer button { margin:0 0 0 auto; }

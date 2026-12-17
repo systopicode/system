@@ -45,15 +45,17 @@ if (!empty($action)) {
 	// action runs, the debug output shows why, and the panel renders as it is.
 	try {
 		\Systopic\System\Panels\ActionGuard::check($module, $action);
-		if (isset($module->$action) && $module->$action instanceof \Closure) {
-			$module->$action->call($module);
+		if (\Systopic\System\Auth\ApprovalPolicy::panel($module, $action)) {
+			if (isset($module->$action) && $module->$action instanceof \Closure) {
+				$module->$action->call($module);
+			}
+			// a method of the action's name only with #[Action] - any other public
+			// method is a helper of the templates; one that nothing else runs throws
+			if (\Systopic\System\Panels\ActionGuard::method($module, $action) !== null) {
+				$module->$action();
+			}
+			$module->runActions();
 		}
-		// a method of the action's name only with #[Action] - any other public
-		// method is a helper of the templates; one that nothing else runs throws
-		if (\Systopic\System\Panels\ActionGuard::method($module, $action) !== null) {
-			$module->$action();
-		}
-		$module->runActions();
 	} catch (\Systopic\System\Panels\ActionRefused $refused) {
 		p($refused);
 		\Systopic\System\Panels\ActionGuard::refused($refused);

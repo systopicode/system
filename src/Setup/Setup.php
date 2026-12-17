@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Systopic\System\Setup;
 
 use PDO;
+use Systopic\System\Approvals\Installation;
+use Systopic\System\Auth\LocalApprovals;
 use PDOException;
 use Systopic\Db\Connection;
 use Systopic\Db\Schema\Audit;
@@ -68,6 +70,7 @@ final class Setup
 
     /** @var list<string> */
     private array $errors = [];
+    private ?string $activation = null;
 
     private function __construct(
         private readonly string $root,
@@ -195,6 +198,10 @@ final class Setup
                 'account'  => $this->saveAccount(),
             };
             if ($done) {
+                if ($this->activation !== null) {
+                    $this->activationPage();
+                    return;
+                }
                 $this->redirect($step);
                 return;
             }
@@ -595,6 +602,17 @@ final class Setup
             return true;
         }
         $name     = trim((string) ($_POST['name'] ?? ''));
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $provision = self::needsActivation();
+        if ($provision && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email)>254)) {
+            $this->errors[] = 'Enter the email address of the first administrator.';
+            return false;
+        }
+        if ($provision && (!in_array(strtolower((string) ($this->server['HTTPS'] ?? '')), ['on','1'], true)
+            || !preg_match('/^[a-z0-9.-]+(:443)?$/iD', $this->server['HTTP_HOST'] ?? ''))) {
+            $this->errors[] = 'Open setup on the final HTTPS address before creating the first account.';
+            return false;
+        }
         $password = (string) ($_POST['password'] ?? '');
         $repeat   = (string) ($_POST['password1'] ?? '');
         if ($name === '') {
@@ -624,9 +642,22 @@ final class Setup
             // user 1 is the system's own row - the login never finds it
             // (UserLookup.sql), the legacy record wrote it as its default.
             // Taken first, so the account gets 2 and can log in.
-            $scope->connection->run("INSERT INTO $table (user_id, user_is_active) VALUES (1, 0)");
-            $scope->save(UserOperator::firstSuperuser($name, $password));
+            $scope->connection->transactional(function () use ($scope,$table,$name,$password,$email,$provision) {
+                $scope->connection->run("INSERT INTO $table (user_id, user_is_active) VALUES (1, 0)");
+                $admin=UserOperator::firstSuperuser($name,$password);
+                if ($provision) $admin->email=$email;
+                $scope->save($admin);
+                if ($provision) {
+                    require_once dirname(__DIR__,2).'/approvals/Installation.php';
+                    $this->activation=Installation::provision($this->root,'https://'.$this->host().$this->urlRoot(),
+                        (int)$admin->id,$email);
+                }
+            });
         } catch (\Throwable $e) {
+            if ($this->activation !== null) {
+                @unlink($this->root.'/config/approvals.setup.json');
+                $this->activation=null;
+            }
             $this->errors[] = 'cannot create the account: ' . $e->getMessage();
             return false;
         }
@@ -652,20 +683,48 @@ final class Setup
         }
     }
 
+    private static function needsActivation(): bool
+    {
+        return !LocalApprovals::enabled() && getenv('FLUXO_APPROVAL_ORIGIN') === false;
+    }
+
+    private function activationPage(): void
+    {
+        header('Referrer-Policy: no-referrer');
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
+        $data=base64_encode($this->activation);
+        $this->page('Save your activation file', <<<HTML
+            <p>Your administrator account is ready. Download the file before leaving this page.
+            This is the only download. Keep it private.</p>
+            <p><a class="button" download="activate.fluxo" href="data:application/octet-stream;base64,$data">Download activate.fluxo</a></p>
+            <p>Within 24 hours, sign in and open <strong>Profile → Sign-in &amp; Security</strong>.
+            Choose this file and confirm with your passkey. Only the first browser needs the file.</p>
+            <p>Until then, actions that need approval stay locked.</p>
+            <a href="./admin/user/security/">Continue to Sign-in &amp; Security</a>
+            HTML);
+    }
+
     private function accountForm(): void
     {
         $name = (string) ($_POST['name'] ?? '');
+        $email = $this->h((string) ($_POST['email'] ?? ''));
+        $activation = self::needsActivation() ? <<<HTML
+            <label><span>Administrator email</span><input type="email" name="email" autocomplete="email" maxlength="254" required value="$email"></label>
+            <p>This person will approve the first browser. Use the final HTTPS address. On the next screen, download the private activation file.</p>
+            HTML : '';
         $this->page('First account for ' . $this->projectName(), <<<HTML
-            <p>The database has no account yet. This one becomes the superuser — log in with it at
-                <code>admin/</code> and create the first page in <code>admin/pages</code>.</p>
+            <p>Create the first administrator account. Use a personal account for approvals.</p>
             {$this->errorList()}
             <form method="post">
                 {$this->tokenField()}
                 <label><span>name</span><input name="name" value="{$this->h($name)}" autocomplete="username"></label>
+                $activation
                 <label><span>password</span><input name="password" type="password" autocomplete="new-password"></label>
                 <label><span>password again</span><input name="password1" type="password" autocomplete="new-password"></label>
-                <button>create account</button>
-                <button name="skip" value="1" class="secondary">skip — I restore a backup instead</button>
+                <div class="accountActions">
+                    <button>Create account</button>
+                    <button name="skip" value="1" class="secondary" formnovalidate>Restore a backup instead</button>
+                </div>
             </form>
             HTML);
     }
@@ -749,6 +808,9 @@ final class Setup
                 p.errors { padding-left: 0; }
                 a { color: orange; }
                 a.button { display: inline-block; padding: 7px 16px; border: 1px solid #444; color: #ddd; text-decoration: none; }
+                .accountActions { display: flex; flex-wrap: wrap; gap: 10px; }
+                .accountActions button.secondary { margin: 0; }
+                a.button[download] { color: orange; border-color: orange; }
                 a.button:hover { border-color: orange; color: orange; }
                 .more { margin-top: 32px; border-top: 1px solid #333; padding-top: 16px; }
             </style></head>

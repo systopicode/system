@@ -28,8 +28,12 @@ namespace Systopic\System\Auth {
 namespace {
     use Systopic\System\Auth\Approval;
     use Systopic\System\Auth\Session;
-    class message { public static string $last; public static function info($text){} public static function error($text){self::$last=$text;} }
     require __DIR__.'/bootstrap.php';
+    class http { public static $put=['field'=>'private setting']; }
+    final class PolicyPanel extends \Systopic\System\Panels\PanelNode {
+        public const APPROVALS=['rotate'=>'settings.change','bad'=>'pages.live'];
+    }
+    class message { public static string $last; public static function info($text){} public static function error($text){self::$last=$text;} }
     session_start();
     $submitted=$proofs=[];
     $pair=sodium_crypto_sign_keypair();
@@ -76,6 +80,18 @@ namespace {
     check('backup cannot add settings',!$guard::step('create',$backup,'backupFiles'));
     $backup->backupPageSettings=false;
     check('backup change invalidated job',!$guard::step('create',$backup,'backupFiles'));
+    $panel=(new ReflectionClass(PolicyPanel::class))->newInstanceWithoutConstructor();
+    $panel->path=['admin','fixture'];
+    $policy=\Systopic\System\Auth\ApprovalPolicy::class;
+    check('normal dispatch still works',$policy::panel($panel,'view'));
+    check('declared extension action is blocked before dispatch',!$policy::panel($panel,'rotate'));
+    $body=end($submitted);
+    check('extension inputs are bound privately',!str_contains($body,'private setting') && str_contains($body,'rotate'));
+    $proofs[hash('sha256',$body)]=bin2hex(sodium_crypto_sign_detached("fluxo-approval-v1\n".$body,sodium_crypto_sign_secretkey($pair)));
+    http::$put=['field'=>'changed'];
+    check('extension changed while pending',!$policy::panel($panel,'rotate'));
+    http::$put=['field'=>'private setting'];
+    check('extension only approved for original input',$policy::panel($panel,'rotate'));
     $root=sys_get_temp_dir().'/approval-missing-'.bin2hex(random_bytes(6));
     mkdir($root.'/config',0700,true);
     try {
@@ -101,11 +117,23 @@ namespace {
         file_put_contents($config,json_encode($settings));
         \Systopic\System\Auth\LocalApprovals::boot($root);
         check('expired setup stays locked',Approval::required() && !Approval::link() && !Approval::confirmed('signage.manage',[]));
+        putenv('FLUXO_APPROVAL_ORIGIN');
+        putenv('FLUXO_APPROVAL_STRICT');
+        foreach (['pages.live','pages.publish','pages.unpublish','pages.schedule','pages.publishAll',
+            'pages.unPublishAll','pages.deletePage','media.change'] as $action) {
+            check('local editorial permission only '.$action,Approval::change($action,[],['input']));
+        }
+        foreach (['signage.manage','publish','media.policy','pages.deleteNode','access.content','users.addUser','plugin.unknown'] as $action) {
+            check('local critical '.$action,\Systopic\System\Auth\ApprovalPolicy::needsConfirmation($action));
+        }
+        putenv('FLUXO_APPROVAL_STRICT=1');
+        check('strict project retains publishing confirmation',!Approval::confirmed('pages.publish',[]));
+        putenv('FLUXO_APPROVAL_STRICT');
         unlink($config);
         touch($root.'/config/approvals.required');
         \Systopic\System\Auth\LocalApprovals::boot($root);
         check('missing project keys block actions',Approval::required() && !Approval::link() &&
-            !Approval::confirmed('pages.publish',['page'=>12]));
+            !Approval::confirmed('signage.manage',['server'=>12]));
     } finally {
         if (is_file($config)) unlink($config);
         if (is_file($root.'/config/approvals.required')) unlink($root.'/config/approvals.required');

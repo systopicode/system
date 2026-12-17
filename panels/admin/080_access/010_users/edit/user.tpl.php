@@ -99,16 +99,20 @@ if ($heading === '') {
 						<input type="text" class="is-locked" value="<?= $isScreen ? 'Screen' : 'Person' ?>" disabled tabindex="-1" aria-disabled="true">
 					</label>
 				</div>
-				<?php if (!$isMe && !$isScreen && !\Systopic\System\Auth\LocalApprovals::setup() && ($approval = \Systopic\System\Auth\Approval::reviewUrl())) { ?>
-                    <p><a class="button" rel="noopener noreferrer" target="_blank" href="<?= $e($approval . '/' . (int)$user->id . '/' . rawurlencode((string)$user->email)) ?>">Manage trust</a></p>
-                <?php } ?>
-                <p class="accountLine">
+				<p class="accountLine">
 					<span>Created <?= $e($when($user->createDate) ?: 'unknown') ?><?= $this->createdBy ? ' by ' . $e(Users::userLabel($this->createdBy)) : '' ?></span>
 					<span>First sign-in <?= $e($when($user->firstSignIn) ?: 'not yet') ?></span>
 				</p>
 			</div>
 		</div>
 	</section>
+	<?php
+	if ($tab === 'general' && !$isMe && !$isScreen && $user->isActive && !$user->isBlocked
+		&& (!$user->isSuperuser || $viewer) && !\Systopic\System\Auth\LocalApprovals::setup()
+		&& ($approval = \Systopic\System\Auth\Approval::link())) {
+		include __DIR__ . '/approvals.tpl.php';
+	}
+	?>
 	</div>
 	<div class="userPane" data-user-pane="roles"<?= $tab === 'roles' ? '' : ' hidden' ?>>
 			<section class="cmsBox">
