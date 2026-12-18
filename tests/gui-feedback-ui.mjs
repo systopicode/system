@@ -9,6 +9,30 @@ try {
  await page.setContent(`<style>${uiCss}:root{--cmsTextColor:#172024;--cmsCanvas:white;--cmsSuccess:#4fb95e;--cmsError:#d6454c;--cmsWarning:#ffba00}body{margin:0}body.cms footer.cmsStatusbar{display:block}@media(max-width:1024px){body.cms footer.cmsStatusbar{display:none}} [hidden]{display:none!important}.cmslightbox{position:fixed;inset:10px;background:white}</style><body class=cms><button id=opener>Open</button><form class=ajax><input id=a value=old data-on_blur=save><input id=b value=old data-on_blur=save></form><footer class=cmsStatusbar><span class=cmsSaveState hidden></span></footer><div class=cmslightbox hidden><section><header><h1>Fixture</h1><button data-box-close><i class=cmsIcon-xmark></i></button></header><input id=dialogfield value=before data-on_blur=save><button id=last>Last</button></section></div><div class=tableScroll><table><thead><tr><th>Name</th></tr></thead><tbody></tbody></table></div>`);
  await page.evaluate(()=>{window.$=()=>({keydown(){}});window.confirm=()=>false;});
  await page.addScriptTag({path:'public/js/gui/ui.js'});
+ // A rebuilt select can emit input/change while USB confirmation refreshes the panel.
+ await page.evaluate(()=>{
+  const panel=document.createElement('section');
+  panel.innerHTML='<form><select name="mode"><option>Auto</option><option>HDMI</option></select><input name="deviceName" value="Screen"></form><button type="button" class="button submit" data-on_click="usbInput">Allow USB input</button>';
+  document.body.append(panel);
+  const select=panel.querySelector('select'), button=panel.querySelector('button'), name=panel.querySelector('input');
+  button.onclick=()=>{
+   const token=cmsFeedback.begin({event:{type:'click',target:button}},'put');
+   select.dataset.morphing='1';
+   select.selectedIndex=1;
+   for(const type of ['input','change'])select.dispatchEvent(new Event(type,{bubbles:true}));
+   select.selectedIndex=0;
+   delete select.dataset.morphing;
+   cmsFeedback.finish(token,true);
+  };
+  window.guardTest={panel,button,name,guarded:()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))};
+ });
+ await page.getByText('Allow USB input',{exact:true}).click();
+ assert.equal(await page.evaluate(()=>guardTest.guarded()),false,'USB confirmation and select rebuild do not guard reload');
+ await page.locator('input[name=deviceName]').fill('Draft');
+ await page.getByText('Allow USB input',{exact:true}).click();
+ assert.equal(await page.evaluate(()=>guardTest.guarded()),true,'USB does not save a separate edit');
+ await page.evaluate(()=>{cmsFeedback.cancel(guardTest.name);guardTest.panel.remove()});
+ assert.equal(await page.evaluate(()=>guardTest.guarded()),false);
  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<form data-feedback="parameters" id="parameters"><input type="checkbox" id="choice" data-on_change="sessionSelection"><button type="submit" id="execute">Run</button></form>'));
  await page.locator('#choice').check();
  assert.equal(await page.evaluate(()=>cmsFeedback.hasChanges()),false,'temporary selection is not a persistent edit');

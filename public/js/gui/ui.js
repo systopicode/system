@@ -292,7 +292,8 @@ document.addEventListener('click', function (event) {
     }
     const editable = 'input:not([type="search"]):not([type="file"]):not([type="hidden"]),textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"],[data-pencil-field]';
     const fieldValue = el => (el.isContentEditable || el.hasAttribute('data-pencil-field')) ? el.innerHTML : /^(checkbox|radio)$/.test(el.type) ? el.checked : el.value;
-    const eligible = el => el?.matches?.(editable) && !el.closest('[data-feedback=none],[data-feedback=parameters]') && !el.closest('.authCard') && (el.hasAttribute('data-pencil-field') || el.closest('form:not([method="get"]),.ajax,[data-on_input],[data-on_change],[data-on_blur],[data-on_focusout]'));
+    // Match sys.processEvent: rebuilding options can fire transient browser events.
+    const eligible = el => !el?.dataset?.morphing && el?.matches?.(editable) && !el.closest('[data-feedback=none],[data-feedback=parameters]') && !el.closest('.authCard') && (el.hasAttribute('data-pencil-field') || el.closest('form:not([method="get"]),.ajax,[data-on_input],[data-on_change],[data-on_blur],[data-on_focusout]'));
     const feedbackFields = new Map();
     const fieldOwners = new WeakMap();
     let feedbackSequence = 0;
@@ -622,17 +623,9 @@ document.addEventListener('click', function (event) {
     const boxes = () => [...document.querySelectorAll('.cmslightbox')].filter(visible);
     const controls = box => [...box.querySelectorAll('a[href],button,input,textarea,select,[tabindex]')].filter(el => !el.disabled && el.tabIndex >= 0 && visible(el));
     const closeButton = box => box.querySelector('[data-box-close],[data-close-find],header a[aria-label="Close"],header button[aria-label="Close"],header a:has(.cmsIcon-xmark),header button:has(.cmsIcon-xmark),header a:has(.cmsIcon-times),header button:has(.cmsIcon-times)');
-    function sync() {
-        const active = boxes();
-        document.body.classList.toggle('cms-dialog-open', active.length > 0);
-        active.forEach(box => {
-            if (!box.querySelector('footer.cmsDialogStatus')) {
-                const footer = document.createElement('footer');
-                footer.className = 'cmsStatusbar cmsDialogStatus cms';
-                footer.innerHTML = '<span class="cmsSaveState" role="status" aria-live="polite" hidden></span>';
-                (box.querySelector(':scope > section') || box).append(footer);
-            }
-        });
+    // Restore disclosure state before the next paint, even if an action replaced its container.
+    document.addEventListener('cms:rendered', syncDisclosures);
+    function syncDisclosures() {
         document.querySelectorAll(':is(.widget,.cmsBox) > summary, .dashTasks details > summary').forEach(summary => {
             if (summary.querySelector(':scope > .summaryToggle')) return;
             // Keep each device's disclosure choices across a Relay redraw, in this tab only.
@@ -659,6 +652,19 @@ document.addEventListener('click', function (event) {
             toggle.innerHTML = '<i class="cmsIcon cmsIcon-chevron-down"></i>';
             summary.append(toggle);
         });
+    }
+    function sync() {
+        const active = boxes();
+        document.body.classList.toggle('cms-dialog-open', active.length > 0);
+        active.forEach(box => {
+            if (!box.querySelector('footer.cmsDialogStatus')) {
+                const footer = document.createElement('footer');
+                footer.className = 'cmsStatusbar cmsDialogStatus cms';
+                footer.innerHTML = '<span class="cmsSaveState" role="status" aria-live="polite" hidden></span>';
+                (box.querySelector(':scope > section') || box).append(footer);
+            }
+        });
+        syncDisclosures();
         opened.forEach((opener, box) => {
             if (!active.includes(box)) {
                 const replacement = active.find(next => !opened.has(next) && next.className === box.className && next.querySelector('header h1,header h2')?.textContent.trim() === box.querySelector('header h1,header h2')?.textContent.trim());
@@ -1036,7 +1042,7 @@ if (!customElements.get('cms-live-status')) customElements.define('cms-live-stat
 // A dependent select submits the original option key, including device-specific mode IDs.
 document.addEventListener('change', event => {
     const source = event.target.closest('select[data-options-for]');
-    if (!source || source.disabled) return;
+    if (!source || source.disabled || source.dataset.morphing) return;
     const target = source.form?.elements.namedItem(source.dataset.optionsFor);
     const options = source.selectedOptions[0]?.dataset.options;
     if (!(target instanceof HTMLSelectElement) || !options) return;
@@ -1048,7 +1054,7 @@ document.addEventListener('change', event => {
     });
 });
 
-// A maintenance result can arrive without a Relay event. Only check while a signed order is pending.
+// The read-only preview needs Relay updates until the signed command completes.
 if (!customElements.get('cms-maintenance-window')) customElements.define('cms-maintenance-window', class extends HTMLElement {
     // Keep a single native dialog outside the layer replaced by device reports.
     static preview = null;
@@ -1069,7 +1075,7 @@ if (!customElements.get('cms-maintenance-window')) customElements.define('cms-ma
         dialog.showModal();
         dialog.timeout = setTimeout(() => {
             const status = dialog.querySelector('main [role=status]');
-            if (status) status.textContent = 'No screenshot received. Check the connection and try again.';
+            if (status) status.textContent = 'No screenshot received in time. Close this window and try again.';
         }, 45000);
     }
 

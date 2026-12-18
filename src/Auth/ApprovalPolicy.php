@@ -17,7 +17,7 @@ final class ApprovalPolicy
             && getenv('FLUXO_APPROVAL_ORIGIN')===false;
     }
 
-    /** Only the CMS knows the PLAYER's last reported mode. Never take it from a form. */
+    /** The CMS passes a mode validated against the PLAYER report. Never trust a form value. */
     public static function browserOnly(array $order, ?string $currentMode): bool
     {
         return self::allowsBrowserProof() && self::routineOrder($order, $currentMode);
@@ -41,10 +41,10 @@ final class ApprovalPolicy
         $params=$order['parameters']??null;
         $action=$order['action']??null;
         if (in_array($action,['screenshot','scrollOn','scrollOff','pointerOn','pointerOff','startDemo','endDemo','play','reload'],true)) return $params===[];
-        return $action==='display' && is_array($params) && count($params)===2
+        return $action==='display' && is_array($params) && !array_diff(array_keys($params), ['mode','rotation'])
             && is_string($params['mode']??null)
             && preg_match('/^(?:auto|[1-9][0-9]{0,4}x[1-9][0-9]{0,4}:[1-9][0-9]{0,9})$/D',$params['mode'])
-            && in_array($params['rotation']??null,['0','1','2','3'],true);
+            && (!array_key_exists('rotation',$params) || in_array($params['rotation'],['0','1','2','3'],true));
     }
 
     public static function needsConfirmation(string $action): bool

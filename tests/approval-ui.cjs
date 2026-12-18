@@ -224,6 +224,25 @@ let log='';server.stderr.on('data',v=>log+=v);
      return {request,proof:()=>direct({payload}).signature};
     };
     const review=request=>p.evaluate(r=>window.fluxoReview(r),request);
+    if(process.argv.includes('--legacy-pointer')){
+     const file=root+'/.authority.approvals/rights.json';
+     const roles=JSON.parse(fs.readFileSync(file));
+     roles[5]=roles[5].filter(x=>!['pointerOn','pointerOff'].includes(x));
+     fs.writeFileSync(file,JSON.stringify(roles));
+     cli('sign-rights');
+     const allowed=()=>cp.spawnSync('php',['-r',
+      'require '+JSON.stringify(process.cwd()+'/approvals/Authority.php')+'; (new Systopic\\System\\Approvals\\Authority(".authority.approvals"))->allowed(5,"pointerOn");'
+     ],{cwd:root}).status===0;
+     assert(!allowed(),'explicit revocation must remain effective');
+     const old=()=>fs.utimesSync(root+'/.authority.approvals/rights.sig',1797500000,1797500000);
+     old();
+     assert(allowed(),'legacy install');
+     fs.writeFileSync(file,JSON.stringify({5:['scrollOn','scrollOff','trust.manage']}));
+     cli('sign-rights');old();
+     assert(!allowed(),'limited role');
+     fs.writeFileSync(file,JSON.stringify(roles));
+     cli('sign-rights');old();
+    }
     const signal='1920x1080:60000';
     const count=async()=>(await credentials())[0].signCount;
     const before=await count();
@@ -232,7 +251,7 @@ let log='';server.stderr.on('data',v=>log+=v);
      for(const item of [submit('screenshot',{}),submit('scrollOn',{}),submit('scrollOff',{}),
                         submit('pointerOn',{}),submit('pointerOff',{}),
                         submit('startDemo',{}),submit('endDemo',{}),submit('play',{}),submit('reload',{}),submit('display',{mode:'auto',rotation:'1'},'auto'),
-                        submit('display',{mode:signal,rotation:'2'},signal)]){
+                        submit('display',{mode:signal,rotation:'2'},signal),submit('display',{mode:'auto'},'auto')]){
       assert.equal(item.proof(),null);
       assert.equal(await review(item.request),true);
       assert.equal(item.proof().length,128);
@@ -254,7 +273,8 @@ let log='';server.stderr.on('data',v=>log+=v);
     },{base,ref,tag});
     assert.deepEqual(attempt,[200,403,403]);
     assert.equal(shot.proof(),null);
-    for(const item of [submit('display',{mode:signal,rotation:'1'},'auto'),submit('display',{mode:'auto'},'auto'),
+    for(const item of [submit('display',{mode:signal,rotation:'1',confirmation:'passkey'},signal),
+                       submit('display',{mode:signal,rotation:'1'},'auto'),submit('display',{mode:'auto',rotation:'4'},'auto'),
                        submit('display',{mode:'auto',rotation:'1',extra:true},'auto'),submit('label',{name:'Screen'})]){
      assert.equal(await review(item.request.replace(item.request.split('.')[2],tag)),false);
      const result=review(item.request);
@@ -264,10 +284,31 @@ let log='';server.stderr.on('data',v=>log+=v);
      assert.equal(await result,true);
      assert.equal(item.proof().length,128);
     }
-    assert.equal(await count(),before+4);
+    assert.equal(await count(),before+5);
+    for(const role of ['PLAYER','SERVER']){
+     const operation='Remove and disconnect '+role;
+     const item=submit('signage.remove',{role:'SERVER',operation,...(role==='PLAYER'?{player:'1003',fingerprint:'d'.repeat(64)}:{})});
+     const result=review(item.request);
+     const dialog=p.locator('#inline-decision[open]');
+     await dialog.waitFor();
+     assert((await dialog.innerText()).includes('Remove and disconnect'));
+     assert((await dialog.innerText()).includes('Disconnect this '+role));
+     if(role==='PLAYER')assert((await dialog.innerText()).includes('fluxo-1003'));
+     for(const width of [390,820,1366]){
+      await p.setViewportSize({width,height:900});
+      await p.waitForTimeout(500);
+      await dialog.screenshot({path:root+'/disconnect'+role+width+'.png'});
+      assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+     }
+     assert.equal(item.proof(),null);
+     await p.click('#inline-proceed');
+     assert.equal(await result,true);
+     assert.equal(item.proof().length,128);
+    }
+    assert.equal(await count(),before+7);
     assert.deepEqual(errors,[]);
     assert(!/PHP (Fatal|Warning|Deprecated)/.test(log));
-    console.log('PASS trusted screenshot and rotation, no passkey, binding, replay, tag, management isolation and 4 step-ups');
+    console.log('PASS trusted screenshot and rotation, no passkey, binding, replay, tag, management isolation and 7 step-ups including both disconnects');
     return;
    }
    let attempts=0,writes=0,request;

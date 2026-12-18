@@ -164,6 +164,19 @@ final class Authority
         $this->verify('rights',$value);
         $rights = json_decode($value,true,8,JSON_THROW_ON_ERROR);
         if (!is_array($rights)) throw new DomainException();
+        // Local setup issued one ordered, signed full-access list before pointer controls existed.
+        // Match only this historic snapshot. Never infer permissions for delegated roles.
+        if (count($rights) === 1 && basename($this->dir) === '.authority.approvals'
+            && is_file(dirname($this->dir).'/config/approvals.required')) {
+            $actor = array_key_first($rights);
+            $previous = array_values(array_diff(array_keys(self::PERMISSIONS), ['pointerOn','pointerOff']));
+            $signedAt = filemtime($this->dir.'/rights.sig');
+            // A re-signed list after the pointer release can omit both actions deliberately.
+            if ($signedAt !== false && $signedAt < 1797534406 && $rights[$actor] === $previous) {
+                $rights[$actor][] = 'pointerOn';
+                $rights[$actor][] = 'pointerOff';
+            }
+        }
         return $rights;
     }
 
@@ -466,7 +479,8 @@ final class Authority
     {
         if (!is_array($params) || ($params['role'] ?? '') !== 'SERVER') return false;
         $fields = match ($params['operation'] ?? '') {
-            'Disable remote control' => [],
+            'Disable remote control', 'Remove and disconnect SERVER' => [],
+            'Remove and disconnect PLAYER' => ['player', 'fingerprint'],
             'End extended maintenance' => ['player', 'window'],
             'Save SERVER name', 'Remove feed' => ['name'],
             'Save feed' => ['name', 'url', 'minutes'],
@@ -534,15 +548,20 @@ final class Authority
             } else {
                 array_push($fields,'device','grant','parameters');
                 $params = $order['parameters'] ?? null;
+                $removal = in_array($params['operation'] ?? null, ['Remove and disconnect SERVER','Remove and disconnect PLAYER'], true);
+                if (($action === 'signage.remove') !== $removal || ($removal && !self::serverSetting($params))) throw new DomainException();
                 if ($action === 'signage.manage' && !self::serverSetting($params)) {
                     if (!is_array($params) || count($params) !== 5 || !$hex($params['instance'] ?? null)
                         || !in_array($params['role'] ?? null, ['SERVER','PLAYER'], true)
-                        || !in_array($params['operation'] ?? null, ['Allow USB input','Block USB input'], true)
+                        || !(in_array($params['operation'] ?? null, ['Allow USB input','Block USB input'], true)
+                            || ($params['role'] === 'PLAYER' && ($params['port'] ?? null) === '6-1'
+                                && ($params['model'] ?? null) === '1a40:0201'
+                                && in_array($params['operation'] ?? null,['Allow PLAYER USB hub','Block PLAYER USB hub'],true)))
                         || !is_string($params['port'] ?? null) || strlen($params['port']) > 24
                         || !preg_match('/^[0-9]+-[0-9]+(?:[.][0-9]+)*$/D', $params['port'])
                         || !is_string($params['model'] ?? null) || !preg_match('/^[0-9a-f]{4}:[0-9a-f]{4}$/D', $params['model'])) throw new DomainException();
                 }
-                if ((str_contains($action,'.') && $action !== 'signage.manage') || in_array($action,['publish','deliver'],true)
+                if ((str_contains($action,'.') && !in_array($action, ['signage.manage','signage.remove'], true)) || in_array($action,['publish','deliver'],true)
                     || !is_string($order['device']??null) || !preg_match('/^[0-9]{4}$/D',$order['device'])
                     || !is_string($order['grant']??null) || !preg_match('/^[a-f0-9]{32}$/D',$order['grant'])
                     || !is_array($order['parameters']??null)) throw new DomainException();

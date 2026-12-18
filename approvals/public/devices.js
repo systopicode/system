@@ -15,7 +15,16 @@ function summary(task,actor){
     lines.push('Target fingerprint · '+value);continue;
    }
    if(field==='parameters' && JSON.stringify(value)==='{}')continue;
-   if(field==='parameters' && task.action==='signage.manage'){
+   if(field==='parameters' && task.purpose==='signage.maintenance' && task.action==='label'){
+    lines.push('Device name · '+value.name);
+    continue;
+   }
+   if(field==='parameters' && task.purpose==='signage.maintenance' && task.action==='display'){
+    lines.push('Output mode · '+(value.mode==='auto'?'Automatic':value.mode));
+    if(Object.hasOwn(value,'rotation'))lines.push('Rotation · '+Number(value.rotation)*90+'°');
+    continue;
+   }
+   if(field==='parameters' && ['signage.manage','signage.remove'].includes(task.action)){
     lines.push('Action · '+value.operation);
     for(const [key,label] of Object.entries({name:'Name',player:'PLAYER',url:'URL',minutes:'Refresh (minutes)',hosts:'Additional hosts',address:'IPv4 address',window:'Window fingerprint',fingerprint:'PLAYER fingerprint'})){
      if(Object.hasOwn(value,key))lines.push(label+' · '+(key==='player'?'fluxo-':'')+(value[key]||'—'));
@@ -90,12 +99,12 @@ export async function review(actor,ref,tag,onCancelled){
  const dialog=new DOMParser().parseFromString(await template.text(),'text/html').querySelector('#decision');
  const el=id=>dialog.querySelector('#'+id);
  const target=order.purpose==='system.action'?order.target:{};
- const maintenance=order.purpose==='signage.maintenance'&&order.action==='signage.manage';
+ const maintenance=order.purpose==='signage.maintenance'&&['signage.manage','signage.remove'].includes(order.action);
  const revoke=maintenance&&order.parameters.operation==='Disable remote control';
  const managing=['signage.manage','signage.remove'].includes(order.action);
  const pairing=managing&&target.change==='Create connection link';
  const publishing=order.purpose==='signage.publication';
- el('decisionTitle').textContent=maintenance?order.parameters.operation:pairing?'Get connection link':managing&&target.change?target.change:title;
+ el('decisionTitle').textContent=maintenance&&order.action==='signage.remove'?'Remove and disconnect':maintenance?order.parameters.operation:pairing?'Get connection link':managing&&target.change?target.change:title;
  const details=document.createElement('div');
  details.id='decisionInfo';
  details.className='fieldGrid is-stack';
@@ -115,6 +124,9 @@ export async function review(actor,ref,tag,onCancelled){
  }else{
   el('decisionBody').textContent=publishing
    ? order.action==='publish'?'This updates all assigned screens on this SERVER. Check the version and SERVER in Signage → Devices.':'Send this version to the SERVER without switching playback.'
+   : maintenance&&order.action==='signage.remove'?(order.parameters.player
+     ? 'Disconnect this PLAYER from the SERVER and delete its CMS assignment. Cached playback may continue.'
+     : 'Disconnect this SERVER from the CMS and delete its entry. Local content will remain on the SERVER.')
    : revoke?'Stop CMS remote control for this SERVER and all its PLAYERS, including extended access. Publishing and playback continue. Re-enable in SERVER Config with the SERVER password.'
    : maintenance&&!order.parameters.port?'Check the SERVER, the operation and its destination. This changes the device immediately. Cancel if you did not request it.'
    : maintenance?'Compare the device ID, USB port and model. This changes access for the attached input device until it is unplugged.'

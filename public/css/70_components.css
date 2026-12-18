@@ -732,7 +732,14 @@ details[open] > summary > .summaryToggle i { transform:rotate(180deg); }
 .userListAvatar { width:1.75rem;height:1.75rem;object-fit:cover;border-radius:50%;flex:none; }
 
 /* Nested cards share the page surface rather than another white panel. */
-.widget .cmsBox { background: var(--cmsBgColor); }
+/* A lightbox shell is a separate surface, even when opened from a card. */
+:is(.widget,.cmsBox):not(:where(.cmslightbox > section)) :is(.widget,.cmsBox):not(:where(.cmslightbox > section)) {
+    background: var(--cmsBgColor);
+    box-shadow: none;
+}
+:is(.widget,.cmsBox):not(:where(.cmslightbox > section)) .widget:not(:where(.cmslightbox > section)) > :is(header,summary,main,footer) {
+    background: transparent;
+}
 :is(.cmsBox,.widget) > summary { align-items: center; }
 .summaryToggle { width: var(--cmsControl); height: var(--cmsControl); min-height: var(--cmsControl); padding: .4rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 var(--cmsControl); }
 

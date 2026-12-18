@@ -407,7 +407,7 @@
 .cmsIcon-shield-halved { --icon-mask: var(--icon-shield-half); }
 .cmsIcon-sitemap { --icon-mask: var(--icon-sitemap); }
 .cmsIcon-sliders { --icon-mask: var(--icon-adjustments-horizontal); }
-.cmsIcon-spinner { --icon-mask: var(--icon-loader-2); }
+.cmsIcon-loader-2, .cmsIcon-spinner { --icon-mask: var(--icon-loader-2); }
 .cmsIcon-square { --icon-mask: var(--icon-square); }
 .cmsIcon-stop { --icon-mask: var(--icon-player-stop); }
 .cmsIcon-strikethrough { --icon-mask: var(--icon-strikethrough); }
